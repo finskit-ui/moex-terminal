@@ -186,6 +186,12 @@
     <div class="ind-block" id="indRsi"></div>
     <div class="ind-block" id="indAtr"></div>
     <div class="ind-block" id="indVol"></div>
+    <div class="ind-block" id="indStop">
+      <div class="ind-title">Стоп-лосс · трейлинг <button id="stopReset" title="Сбросить и пересчитать стоп" style="float:right;background:none;border:1px solid #2a2e39;color:#8a93a6;border-radius:4px;cursor:pointer;font-size:11px;padding:0 6px;">&#8635;</button></div>
+      <div class="ind-row"><span>Уровень</span><b id="stopVal" style="color:#f87171">—</b></div>
+      <div class="ind-row"><span>До стопа</span><b id="stopDist">—</b></div>
+      <div class="ind-note" style="font-size:10px;color:#5b6472;margin-top:4px;">При росте цены стоп подтягивается вверх (ATR 14 + минимумы) и никогда не опускается</div>
+    </div>
     <div class="ind-block">
       <div class="ind-title">Акция + прогнозная цена</div>
       <div class="pairs-grid" id="pairsGrid"></div>
@@ -308,6 +314,9 @@ function lineSeries(chart,pane,arr,times,color,width,title){const s=chart.addSer
 let chart=null, seriesRefs=[], tf='1h', cache={}, liveCandleSeries=null, audioCtx=null, priceHist=[], lastJumpAlert=0, jumpToastTimer=null, savedRange=null, channelSeries=[], lastChan=null, chanAlert={up:false,down:false,at:0}, channelOn=true, bbMarkers=null, bbOn=true, bbSeries=[], buyPriceLine=null, takeLine=null, TICKER='MTSS', zeroUpdates=0, lastTickPrice=null;
 /* резервный источник данных: на сайте — относительно, на file:// — ваш GitHub Pages */
 const DATA_BASE=(location.protocol.indexOf('http')===0?'':'https://finskit-ui.github.io/moex-terminal/')+'data/';
+/* трейлинг-стоп: уровни по акциям сохраняются между сессиями */
+let stopLine=null, trailStops={}, stopAlerted={};
+try{trailStops=JSON.parse(localStorage.getItem('trailStops')||'{}')||{};}catch(e){trailStops={};}
 const dataByTicker={};
 
 function indData(tf,rows){
@@ -407,7 +416,7 @@ function build(tfKey,rows){
   bbMarkers=null;
   updateMarkers();
   updateBuyLines();
-  updateTakeLine();
+  updateTakeLine();updateStopLine();
 
   /* объём: зелёный/красный по направлению свечи */
   const vs=chart.addSeries(LightweightCharts.HistogramSeries,{priceFormat:{type:'volume'},priceLineVisible:false,lastValueVisible:false},1);
@@ -712,6 +721,57 @@ function updateTakeLine(){
     lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:'Тейк'});
 }
 
+/* ---------- трейлинг-стоп: автопересчёт при росте цены ---------- */
+function stopAlert(price,stop){
+  chBeep(false);
+  if(navigator.vibrate)navigator.vibrate([600,200,600,200,600]);
+  const el=document.getElementById('jumpToast');
+  el.querySelector('strong').textContent='СТОП-ЛОСС: фиксация прибыли';
+  el.querySelector('strong').style.color='#f87171';
+  document.getElementById('jumpToastText').textContent=
+    TICKER+': цена '+fmt.format(price)+' \u20bd коснулась стопа '+fmt.format(stop)+' \u20bd';
+  el.classList.add('show');
+  clearTimeout(jumpToastTimer);jumpToastTimer=setTimeout(function(){el.classList.remove('show');},15000);
+}
+function updateStopLine(last){
+  if(!liveCandleSeries)return;
+  const rows=RAW[tf],n=rows.length;
+  if(n<25)return;
+  const c=(typeof last==='number'&&last>0)?last:rows[n-1][4];
+  const a=atr(rows,14),av=a[n-1];
+  if(!Number.isFinite(av)||av<=0)return;
+  /* технические уровни: «шанделье» (максимум 22 свечей минус 3 ATR)
+     и стоп под ближайшим минимумом 10 свечей минус 0.5 ATR */
+  const hh=Math.max.apply(null,rows.slice(Math.max(0,n-22),n).map(function(r){return r[2];}));
+  const ll=Math.min.apply(null,rows.slice(Math.max(0,n-10),n).map(function(r){return r[3];}));
+  let cand=Math.max(hh-3*av, ll-0.5*av);
+  cand=Math.min(cand,c*0.997);           /* стоп всегда ниже текущей цены */
+  const key=TICKER;
+  const prev=trailStops[key]?trailStops[key].stop:0;
+  const stop=prev?Math.max(prev,cand):cand;   /* трейлинг: только вверх */
+  trailStops[key]={stop:stop,time:Date.now()};
+  try{localStorage.setItem('trailStops',JSON.stringify(trailStops));}catch(e){}
+  /* перерисовка красной пунктирной линии */
+  if(stopLine){try{liveCandleSeries.removePriceLine(stopLine);}catch(e){}stopLine=null;}
+  stopLine=liveCandleSeries.createPriceLine({price:stop,color:'#f87171',lineWidth:1,
+    lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:'Стоп'});
+  /* панель */
+  const dist=(c-stop)/c*100;
+  const sv=document.getElementById('stopVal'),sd=document.getElementById('stopDist');
+  if(sv)sv.textContent=fmt.format(stop)+' \u20bd';
+  if(sd){
+    sd.textContent=(dist>=0?'':'')+dist.toFixed(2)+'%';
+    sd.style.color=dist<0?'#f87171':dist<1.5?'#f2c14e':'#8a93a6';
+  }
+  /* звук/вибрация/уведомление при касании стопа (один раз на уровень) */
+  if(c<=stop&&stopAlerted[key]!==stop){stopAlerted[key]=stop;stopAlert(c,stop);}
+}
+document.getElementById('stopReset').addEventListener('click',function(){
+  delete trailStops[TICKER];delete stopAlerted[TICKER];
+  try{localStorage.setItem('trailStops',JSON.stringify(trailStops));}catch(e){}
+  updateStopLine();
+});
+
 /* ---------- трендовый канал: построение/пересчёт ---------- */
 function updateChannel(){
   if(!chart)return;
@@ -910,7 +970,7 @@ async function tick(){
     fixPaneHeights(false);
     if(!document.querySelector('#pairsGrid .pair-selbar'))renderPairs();
     updatePositions();
-    updateTakeLine();
+    updateTakeLine();updateStopLine(last);
     updatePairs();
     renderJournal();
     /* ---- пробитие границ трендового канала ---- */
