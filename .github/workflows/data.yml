@@ -1,8 +1,8 @@
 name: moex-data
 on:
   schedule:
-    - cron: '*/10 * * * *'        # каждые 10 минут
-  workflow_dispatch:             # и вручную (вкладка Actions)
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -10,19 +10,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Скачиваем свечи и цены с MOEX
+      - name: Скачиваем свечи и цены с MOEX (с проверкой)
         run: |
-          mkdir -p data
+          mkdir -p data tmp_dl
+          UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
           FROM_H=$(date -u -d '5 days ago' +%F)
           FROM_D=$(date -u -d '400 days ago' +%F)
-          for SEC in MTSS SBER LKOH GAZP YDEX; do
-            curl -sf "https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities/${SEC}/candles.json?interval=60&from=${FROM_H}&iss.only=candles" > data/${SEC}-1h.json || true
-            curl -sf "https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities/${SEC}/candles.json?interval=24&from=${FROM_D}&iss.only=candles" > data/${SEC}-1d.json || true
+          dl() {  # dl <url> <file>: скачать, проверить JSON и непустоту, только потом заменить
+            curl -sf --retry 3 --max-time 90 -A "$UA" "$1" -o "tmp_dl/$2" || return 0
+            python3 -c "import json,sys; d=json.load(open('tmp_dl/$2')); sys.exit(0 if d else 1)" || return 0
+            [ -s "tmp_dl/$2" ] && mv "tmp_dl/$2" "data/$2"
+          }
+          for SEC in MTSS SBER LKOH GAZP YDEX DOMRF BANEP LSRG KLSB; do
+            dl "https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities/${SEC}/candles.json?interval=60&from=${FROM_H}&iss.only=candles" "${SEC}-1h.json"
+            dl "https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities/${SEC}/candles.json?interval=24&from=${FROM_D}&iss.only=candles" "${SEC}-1d.json"
           done
-          curl -sf "https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities.json?iss.only=marketdata" > data/last.json || true
-          curl -sf "https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities.json?iss.only=securities&securities.columns=SECID,SHORTNAME" > data/tickers.json || true
-      - name: Публикуем данные
+          dl "https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities.json?iss.only=marketdata&marketdata.columns=SECID,LAST,SYSTIME" "last.json"
+          dl "https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities.json?iss.only=securities&securities.columns=SECID,SHORTNAME" "tickers.json"
+      - name: Публикуем данные (только непустые)
         run: |
+          find data -type f -size 0 -delete || true
           git config user.name "data-bot"
           git config user.email "bot@users.noreply.github.com"
           git add data
