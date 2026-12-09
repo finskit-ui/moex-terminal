@@ -1197,25 +1197,29 @@ const pairLastP=[null,null,null], pairArmed=[true,true,true];
 function loadPairs(){try{const a=JSON.parse(localStorage.getItem('pairs')||'null');if(Array.isArray(a))a.slice(0,3).forEach(function(x,i){if(x)pairs[i]={tk:x.tk||'MTSS',s:'',p:x.p||'',f:x.f||'',on:x.on!==false};});}catch(e){}}
 function savePairs(){try{localStorage.setItem('pairs',JSON.stringify(pairs));}catch(e){}}
 /* цена акции для пары: запрашиваем раз, если ещё неизвестна */
-async function refreshPairPrice(tk){
-  if(!tk||lastPrices[tk]!==undefined)return;
-  try{
-    /* сначала — готовые цены из репозитория (быстро, работает в любой сети) */
-    const r0=await fetch(DATA_BASE+'last.json',{cache:'no-store'});
-    if(r0.ok){
-      const lj=await r0.json();
-      const c0=lj.marketdata.columns,iS=c0.indexOf('SECID'),iL=c0.indexOf('LAST');
-      const row=lj.marketdata.data.find(function(x){return x[iS]===tk;});
-      if(row){lastPrices[tk]=+row[iL];updatePositions();updatePairs();return;}
-    }
-  }catch(e0){}
+async function refreshPairPrice(tk,force){
+  if(!tk)return;
+  if(!force&&lastPrices[tk]!==undefined)return;
+  /* 1. прямой запрос к MOEX — самые свежие данные */
   try{
     const url='https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities/'+tk+'.json?iss.only=marketdata&_='+Date.now();
     const j=await fetchJson(url);
     const md=j.marketdata,cols=md.columns,iL=cols.indexOf('LAST');
-    const v=+md.data[0][iL];
-    if(Number.isFinite(v)&&v>0){lastPrices[tk]=v;updatePairs();}
+    if(md.data.length){
+      const v=+md.data[0][iL];
+      if(Number.isFinite(v)&&v>0){lastPrices[tk]=v;return;}
+    }
   }catch(e){}
+  /* 2. резерв: цены из репозитория (если workflow их скачал) */
+  try{
+    const r0=await fetch(DATA_BASE+'last.json?_='+Date.now(),{cache:'no-store'});
+    if(r0.ok){
+      const lj=await r0.json();
+      const c0=lj.marketdata.columns,iS=c0.indexOf('SECID'),iL=c0.indexOf('LAST');
+      const row=lj.marketdata.data.find(function(x){return x[iS]===tk;});
+      if(row&&+row[iL]>0)lastPrices[tk]=+row[iL];
+    }
+  }catch(e0){}
 }
 function pairListHTML(i){
   const q=(pairs[i].s||'').trim().toLowerCase();
@@ -1410,22 +1414,13 @@ async function refreshPairsPrices(){
   const need={};
   positions.forEach(function(p){if(p.on)need[p.tk]=1;});
   pairs.forEach(function(p){if(p.on)need[p.tk]=1;});
+  need[TICKER]=1;
   const tks=Object.keys(need);
   if(!tks.length)return;
-  /* из last.json (обновляется workflow раз в 10 минут) */
-  try{
-    const r=await fetch(DATA_BASE+'last.json',{cache:'no-store'});
-    if(r.ok){
-      const lj=await r.json();
-      const cols=lj.marketdata.columns,iS=cols.indexOf('SECID'),iL=cols.indexOf('LAST');
-      lj.marketdata.data.forEach(function(row){
-        if(need[row[iS]])lastPrices[row[iS]]=+row[iL];
-      });
-    }
-  }catch(e){}
-  /* прямой запрос для оставшихся без цены */
-  await Promise.all(tks.filter(function(t){return lastPrices[t]===undefined;}).map(function(tk){
-    return refreshPairPrice(tk).catch(function(){});
+  /* ВАЖНО: обновляем каждую акцию принудительно, а не только неизвестные —
+     иначе цена запоминалась один раз и не менялась до перезагрузки */
+  await Promise.all(tks.map(function(tk){
+    return refreshPairPrice(tk,true).catch(function(){});
   }));
   updatePositions();
   updatePairs();
