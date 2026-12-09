@@ -1,30 +1,28 @@
-name: moex-data
-on:
-  schedule:
-    - cron: '*/10 * * * *'        # каждые 10 минут
-  workflow_dispatch:             # и вручную (вкладка Actions)
-permissions:
-  contents: write
-jobs:
-  update:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Скачиваем свечи и цены с MOEX
-        run: |
-          mkdir -p data
-          FROM_H=$(date -u -d '5 days ago' +%F)
-          FROM_D=$(date -u -d '400 days ago' +%F)
-          for SEC in MTSS SBER LKOH GAZP YDEX; do
-            curl -sf "https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities/${SEC}/candles.json?interval=60&from=${FROM_H}&iss.only=candles" > data/${SEC}-1h.json || true
-            curl -sf "https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities/${SEC}/candles.json?interval=24&from=${FROM_D}&iss.only=candles" > data/${SEC}-1d.json || true
-          done
-          curl -sf "https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities.json?iss.only=marketdata" > data/last.json || true
-          curl -sf "https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities.json?iss.only=securities&securities.columns=SECID,SHORTNAME" > data/tickers.json || true
-      - name: Публикуем данные
-        run: |
-          git config user.name "data-bot"
-          git config user.email "bot@users.noreply.github.com"
-          git add data
-          git commit -m "data: $(date -u +'%Y-%m-%d %H:%M UTC')" || exit 0
-          git push
+/* MOEX Terminal PWA: офлайн-кэш оболочки; данные — всегда из сети */
+const CACHE='moex-terminal-v4';
+const ASSETS=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png','./icon-512-maskable.png'];
+self.addEventListener('install',e=>{
+  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()));
+});
+self.addEventListener('activate',e=>{
+  e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>clients.claim()));
+});
+self.addEventListener('fetch',e=>{
+  if(e.request.method!=='GET')return;
+  let u;try{u=new URL(e.request.url);}catch(err){return;}
+  if(u.origin!==location.origin)return;
+  /* данные (свечи, цены, список акций) — только сеть, без кэша SW */
+  if(u.pathname.indexOf('/data/')>=0)return;
+  /* страница — network-first: обновления сайта видны сразу */
+  if(e.request.mode==='navigate'||u.pathname.endsWith('index.html')){
+    e.respondWith(
+      fetch(e.request).then(r=>{
+        const c=r.clone();caches.open(CACHE).then(cc=>cc.put(e.request,c));
+        return r;
+      }).catch(()=>caches.match(e.request).then(m=>m||caches.match('./index.html')))
+    );
+    return;
+  }
+  /* остальное (иконки и т.п.) — cache-first */
+  e.respondWith(caches.match(e.request).then(hit=>hit||fetch(e.request)));
+});
