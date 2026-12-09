@@ -940,13 +940,20 @@ function resample4h(rows){
 }
 const moexCandlesUrl=t=>'https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities/'+t+'/candles.json?iss.only=candles';
 /* прямой запрос; при сбое (CORS/сеть) — резервный публичный прокси */
-/* прямой запрос; при сбое — allorigins; при сбое — corsproxy.io */
+/* прямой запрос; при сбое — allorigins; при сбое — corsproxy.io; таймаут 15 с на попытку */
 async function fetchJson(url){
-  try{const r=await fetch(url);if(r.ok)return await r.json();}catch(e){}
-  try{const r=await fetch('https://api.allorigins.win/raw?url='+encodeURIComponent(url));if(r.ok)return await r.json();}catch(e){}
-  const r=await fetch('https://corsproxy.io/?url='+encodeURIComponent(url));
-  if(!r.ok)throw new Error('HTTP '+r.status);
-  return await r.json();
+  const get=async function(u){
+    const ctl=new AbortController();
+    const t=setTimeout(function(){ctl.abort();},15000);
+    try{
+      const r=await fetch(u,{signal:ctl.signal});
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      return await r.json();
+    }finally{clearTimeout(t);}
+  };
+  try{return await get(url);}catch(e){}
+  try{return await get('https://api.allorigins.win/raw?url='+encodeURIComponent(url));}catch(e){}
+  return await get('https://corsproxy.io/?url='+encodeURIComponent(url));
 }
 async function fetchMoex(params,t){
   t=t||TICKER;
@@ -982,7 +989,7 @@ async function refresh(){
     cache={};
     build(tf,RAW[tf]);
     updateHeader();
-    try{await tick();}catch(e){}   /* сразу подтягиваем текущую цену и формирующуюся свечу */
+    try{tick();}catch(e){}   /* сразу подтягиваем текущую цену и формирующуюся свечу (без ожидания) */
     renderPairs();
     updatePairs();
     pairs.forEach(function(p){refreshPairPrice(p.tk);});
@@ -1033,7 +1040,7 @@ async function loadTicker(t){
     document.title=nm+' ('+t+') · MOEX — онлайн-график';
     build(tf,RAW[tf]);
     updateHeader();
-    try{await tick();}catch(e){}   /* сразу подтягиваем текущую цену и формирующуюся свечу */
+    try{tick();}catch(e){}   /* сразу подтягиваем текущую цену и формирующуюся свечу (без ожидания) */
     renderPairs();
     updatePairs();
     pairs.forEach(function(p){refreshPairPrice(p.tk);});
