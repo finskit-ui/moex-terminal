@@ -306,6 +306,8 @@ function lineSeries(chart,pane,arr,times,color,width,title){const s=chart.addSer
 
 /* ---------- состояние ---------- */
 let chart=null, seriesRefs=[], tf='1h', cache={}, liveCandleSeries=null, audioCtx=null, priceHist=[], lastJumpAlert=0, jumpToastTimer=null, savedRange=null, channelSeries=[], lastChan=null, chanAlert={up:false,down:false,at:0}, channelOn=true, bbMarkers=null, bbOn=true, bbSeries=[], buyPriceLine=null, takeLine=null, TICKER='MTSS', zeroUpdates=0, lastTickPrice=null;
+/* резервный источник данных: на сайте — относительно, на file:// — ваш GitHub Pages */
+const DATA_BASE=(location.protocol.indexOf('http')===0?'':'https://finskit-ui.github.io/moex-terminal/')+'data/';
 const dataByTicker={};
 
 function indData(tf,rows){
@@ -838,7 +840,7 @@ async function tick(){
     if(!j&&TICKER===t0){
       /* запасной канал: последние цены из репозитория (обновляет workflow) */
       try{
-        const r=await fetch('./data/last.json',{cache:'no-store'});
+        const r=await fetch(DATA_BASE+'last.json',{cache:'no-store'});
         if(r.ok){
           const lj=await r.json();
           const cols=lj.marketdata.columns,iS=cols.indexOf('SECID'),iL=cols.indexOf('LAST'),iP=cols.indexOf('PREVPRICE'),iT2=cols.indexOf('SYSTIME');
@@ -983,7 +985,7 @@ async function fetchMoex(params,t){
   }catch(e){
     /* сеть недоступна: свечи из репозитория (обновляет GitHub Actions, раз в 10 мин) */
     console.log('[moex] сеть недоступна ('+e.message+') — беру ./data/'+t+'-'+intr+'.json');
-    const r=await fetch('./data/'+t+'-'+intr+'.json',{cache:'no-store'});
+    const r=await fetch(DATA_BASE+t+'-'+intr+'.json',{cache:'no-store'});
     if(!r.ok)throw new Error('нет data/'+t+'-'+intr+'.json — добавьте workflow data.yml в репозиторий');
     return parseCandles(await r.json());
   }
@@ -1005,7 +1007,8 @@ async function refresh(){
       fetchMoex(`&interval=60&from=${from1h}`),
       fetchMoex(`&interval=24&from=${from1d}`)
     ]);
-    if(TICKER!==t0)return;   /* акцию сменили, пока шла сеть: результат выбрасываем */
+    if(TICKER!==t0)return;
+    if(nw1h.length)lastPrices[t0]=nw1h[nw1h.length-1][4];   /* цена из свежих свечей */
     if(!nw1h.length&&!nw1d.length)throw new Error('пустой ответ: from1h='+from1h+' from1d='+from1d+' (проверьте сеть/прокси)');
     let added=0, updated=0;
     const map1h=new Map(RAW['1h'].map(r=>[r[0],r]));nw1h.forEach(r=>{if(!map1h.has(r[0]))added++;else updated++;map1h.set(r[0],r);});
@@ -1091,7 +1094,7 @@ async function loadTickerList(){
   const inp=document.getElementById('tickerSearch'),drop=document.getElementById('tickerDrop');
   try{
     /* сначала — список из репозитория (быстро, без CORS) */
-    const r0=await fetch('./data/tickers.json',{cache:'no-store'});
+    const r0=await fetch(DATA_BASE+'tickers.json',{cache:'no-store'});
     if(r0.ok){
       const lj=await r0.json();
       const c0=lj.securities.columns,iS=c0.indexOf('SECID'),iN=c0.indexOf('SHORTNAME');
@@ -1196,6 +1199,16 @@ function savePairs(){try{localStorage.setItem('pairs',JSON.stringify(pairs));}ca
 /* цена акции для пары: запрашиваем раз, если ещё неизвестна */
 async function refreshPairPrice(tk){
   if(!tk||lastPrices[tk]!==undefined)return;
+  try{
+    /* сначала — готовые цены из репозитория (быстро, работает в любой сети) */
+    const r0=await fetch(DATA_BASE+'last.json',{cache:'no-store'});
+    if(r0.ok){
+      const lj=await r0.json();
+      const c0=lj.marketdata.columns,iS=c0.indexOf('SECID'),iL=c0.indexOf('LAST');
+      const row=lj.marketdata.data.find(function(x){return x[iS]===tk;});
+      if(row){lastPrices[tk]=+row[iL];updatePositions();updatePairs();return;}
+    }
+  }catch(e0){}
   try{
     const url='https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities/'+tk+'.json?iss.only=marketdata&_='+Date.now();
     const j=await fetchJson(url);
@@ -1392,6 +1405,33 @@ function restoreUIState(){
   });
 })();
 
+/* ---------- автообновление цен позиций и пар (каждые 60 с) ---------- */
+async function refreshPairsPrices(){
+  const need={};
+  positions.forEach(function(p){if(p.on)need[p.tk]=1;});
+  pairs.forEach(function(p){if(p.on)need[p.tk]=1;});
+  const tks=Object.keys(need);
+  if(!tks.length)return;
+  /* из last.json (обновляется workflow раз в 10 минут) */
+  try{
+    const r=await fetch(DATA_BASE+'last.json',{cache:'no-store'});
+    if(r.ok){
+      const lj=await r.json();
+      const cols=lj.marketdata.columns,iS=cols.indexOf('SECID'),iL=cols.indexOf('LAST');
+      lj.marketdata.data.forEach(function(row){
+        if(need[row[iS]])lastPrices[row[iS]]=+row[iL];
+      });
+    }
+  }catch(e){}
+  /* прямой запрос для оставшихся без цены */
+  await Promise.all(tks.filter(function(t){return lastPrices[t]===undefined;}).map(function(tk){
+    return refreshPairPrice(tk).catch(function(){});
+  }));
+  updatePositions();
+  updatePairs();
+  renderJournal();
+}
+
 /* ---------- инициализация ---------- */
 const notifyBtn=document.getElementById('notifyBtn');
 function syncNotifyBtn(){
@@ -1455,6 +1495,8 @@ refresh();
 }catch(initErr){console.log('INIT ERROR:',initErr.message,'|',(initErr.stack||'').split('\n')[1]);}
 /* резерв: обновления и список акций запускаются в любом случае */
 if(!window._refreshScheduled){window._refreshScheduled=true;setInterval(refresh,60000);refresh();}
+setInterval(refreshPairsPrices,60000);
+setTimeout(refreshPairsPrices,3000);
 try{if(!tickerList.length)loadTickerList();}catch(e){}
 </script>
 </body>
