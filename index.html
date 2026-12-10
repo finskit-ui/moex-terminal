@@ -241,6 +241,7 @@
     <div class="ind-block" id="indBb"></div>
     <div class="ind-block" id="indMacd"></div>
     <div class="ind-block" id="indRsi"></div>
+    <div class="ind-block" id="indAdx"></div>
     <div class="ind-block" id="indAtr"></div>
     <div class="ind-block" id="indVol"></div>
     <div class="ind-block" id="indStop">
@@ -283,6 +284,10 @@
       <span id="scanStat"></span>
     </div>
     <div id="scanList"></div>
+    <div style="margin-top:10px;">
+      <button id="btBtn" type="button" style="width:100%;background:#1a2030;border:1px solid #2962ff;color:#7dd3fc;border-radius:6px;padding:7px 10px;font-size:12px;cursor:pointer;">Бэктест стратегии (EMA+MACD+RSI+ADX, трейлинг)</button>
+      <div id="btOut" style="font-size:11px;color:#8a93a6;margin-top:6px;line-height:1.5;"></div>
+    </div>
     <div class="panel-title" style="margin:12px 0 2px;display:flex;align-items:center;justify-content:space-between;gap:8px;">Журнал сигналов
       <button id="histBtn" type="button" style="background:#1a2030;border:1px solid #2a2e39;color:#d1d4dc;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;">История сигналов</button></div>
     <div id="sigLog"></div>
@@ -343,6 +348,26 @@ const EMA_COLORS=[ACC,'#ff6d00',PUR];
 /* ---------- индикаторы ---------- */
 function ema(vals,p){const k=2/(p+1);const out=new Array(vals.length).fill(null);let s=0;
   for(let i=0;i<vals.length;i++){if(i<p){s+=vals[i];if(i===p-1)out[i]=s/p;}else if(out[i-1]!==null)out[i]=vals[i]*k+out[i-1]*(1-k);}return out;}
+/* ADX(14) по Уайлдеру: сила тренда + направленные индикаторы +DI/-DI */
+function adxC(rows,p){
+  p=p||14;const n=rows.length;
+  const out=new Array(n).fill(null),P=new Array(n).fill(null),M=new Array(n).fill(null);
+  if(n<2*p+2)return{adx:out,pdi:P,mdi:M};
+  let tr=0,pd=0,md=0;const dx=[];
+  for(let i=1;i<n;i++){
+    const up=rows[i][2]-rows[i-1][2],dn=rows[i-1][3]-rows[i][3];
+    const pu=(up>dn&&up>0)?up:0,mu=(dn>up&&dn>0)?dn:0;
+    const trv=Math.max(rows[i][2]-rows[i][3],Math.abs(rows[i][2]-rows[i-1][4]),Math.abs(rows[i][3]-rows[i-1][4]));
+    if(i<=p){tr+=trv;pd+=pu;md+=mu;}
+    else{tr=tr-tr/p+trv;pd=pd-pd/p+pu;md=md-md/p+mu;}
+    if(i<p+1)continue;
+    const pdi=tr?100*pd/tr:0,mdi=tr?100*md/tr:0;
+    P[i]=pdi;M[i]=mdi;
+    dx.push((pdi+mdi)?100*Math.abs(pdi-mdi)/(pdi+mdi):0);
+    if(dx.length>=p)out[i]=dx.slice(-p).reduce(function(a,b){return a+b;},0)/p;
+  }
+  return{adx:out,pdi:P,mdi:M};
+}
 function sma(vals,p){const out=new Array(vals.length).fill(null);let s=0;
   for(let i=0;i<vals.length;i++){s+=vals[i];if(i>=p)s-=vals[i-p];if(i>=p-1)out[i]=s/p;}return out;}
 function rsi(cl,p=14){const out=new Array(cl.length).fill(null);let ag=0,al=0;
@@ -412,7 +437,7 @@ function indData(tf,rows){
   if(cache[tf])return cache[tf];
   const times=rows.map(r=>r[0]), cl=rows.map(r=>r[4]), vols=rows.map(r=>r[5]);
   const c=CFG[tf];
-  const d={times,cl,vols,ema:c.emas.map(p=>({p,data:ema(cl,p)})),rsi:rsi(cl,c.rsi),macd:macdC(cl,...c.macd),volSma:sma(vols,20),atr:atr(rows,14)};
+  const d={times,cl,vols,ema:c.emas.map(p=>({p,data:ema(cl,p)})),rsi:rsi(cl,c.rsi),macd:macdC(cl,...c.macd),volSma:sma(vols,20),atr:atr(rows,14),adxD:adxC(rows,14)};
   if(c.bb)d.bb=bollinger(cl,...c.bb);
   cache[tf]=d;return d;
 }
@@ -426,9 +451,12 @@ function evaluateSignal(tfKey,d,rows){
   const checks=[
     {ok:f!==null&&s!==null&&close>f&&f>s,label:`Цена > EMA ${fast.p} > EMA ${slow.p}`,value:`${fmt.format(close)} / ${f===null?'—':fmt.format(f)} / ${s===null?'—':fmt.format(s)}`},
     {ok:ml!==null&&ms!==null&&mh>0,label:'MACD выше сигнальной, гистограмма > 0',value:`${ml===null?'—':fmt.format(ml)} / ${ms===null?'—':fmt.format(ms)}`},
-    {ok:rv!==null&&rv>=50&&rv<=70,label:'RSI в диапазоне 50–70',value:rv===null?'—':rv.toFixed(1)},
-    {ok:volAvg!==null&&d.vols[i]>=volAvg,label:'Объём не ниже среднего за 20 свечей',value:`${fmtV.format(d.vols[i])} / ${volAvg===null?'—':fmtV.format(volAvg)}`}
+    {ok:rv!==null&&rv>=50&&rv<=70,label:'RSI в диапазоне 50–70',value:rv===null?'—':rv.toFixed(1)}
   ];
+  /* фильтр режима рынка: ADX(14) на дневном ТФ > 20 (флет отсекается) */
+  const dd=RAW['1d'];let adxDaily=null;
+  if(dd&&dd.length>40){const aa=adxC(dd,14);adxDaily=aa.adx[aa.adx.length-1];}
+  checks.push({ok:adxDaily!==null&&adxDaily>20,label:'ADX(14) на дневке > 20 — есть тренд',value:adxDaily===null?'—':adxDaily.toFixed(1)});
   if(tfKey==='1d'&&d.ema[2]){const long=d.ema[2],lv=long.data[i];checks.push({ok:lv!==null&&close>lv,label:`Цена выше EMA ${long.p}`,value:lv===null?'—':fmt.format(lv)});}
   const recent=rows.slice(Math.max(0,i-10),i),support=recent.length?Math.min(...recent.map(r=>r[3])):rows[i][3];
   const atrValue=d.atr[i]||0;
@@ -525,6 +553,11 @@ function build(tfKey,rows){
     prev=v;return{time:d.times[i],value:v,color:col};}).filter(Boolean));
 
 
+  /* ADX(14): бирюзовая линия на панели RSI + пунктирный уровень 20 */
+  const ax=chart.addSeries(LightweightCharts.LineSeries,{color:CYAN,lineWidth:1,priceLineVisible:false},3);
+  ax.setData(toLine(d.adxD.adx,d.times));
+  ax.createPriceLine({price:20,color:'#787b86',lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:false,title:'ADX 20'});
+
   /* RSI + уровни 30/50/70 */
   const rs=chart.addSeries(LightweightCharts.LineSeries,{color:PUR,lineWidth:2,priceLineVisible:false},3);
   rs.setData(toLine(d.rsi,d.times));
@@ -583,6 +616,14 @@ function updateLeftPanel(){
     const av=atr(rows,14)[n-1];
     document.getElementById('indAtr').innerHTML='<div class="ind-title">Волатильность</div>'
       +row('ATR 14',av)+row('Цена',close);
+    /* ADX 14 */
+    const adxV=d.adxD.adx[n-1],pdiV=d.adxD.pdi[n-1],mdiV=d.adxD.mdi[n-1];
+    document.getElementById('indAdx').innerHTML='<div class="ind-title">ADX 14 (сила тренда)</div>'
+      +row('ADX',adxV===null?null:adxV.toFixed(1),(adxV===null?'':(adxV>20?'up':'dn')))
+      +row('+DI',pdiV===null?null:pdiV.toFixed(1),'up')
+      +row('-DI',mdiV===null?null:mdiV.toFixed(1),'dn')
+      +'<div style="font-size:10px;color:'+(adxV>20?'#34d399':'#f2c14e')+';margin-top:4px;">'
+      +(adxV===null?'мало данных':adxV>20?'Тренд есть: ADX > 20':'Флет: ADX ≤ 20 — сигналы пропускать')+'</div>';
     /* Объём */
     const vv=sma(rows.map(r=>r[5]),20)[n-1],cv=rows[n-1][5];
     const vr=(vv>0)?cv/vv*100:null;
@@ -1331,11 +1372,12 @@ async function scanStocks(){
           }
         }
       }else{
-        let ok=f!==null&&sl!==null&&rvl!==null&&mh!==null&&vvl!==null
-          &&close>f&&f>sl&&mh>0&&rvl>=50&&rvl<=70&&rows4h[rows4h.length-1][5]>=vvl;
-        if(scanTf==='1d'){            /* дневная стратегия дополнительно требует цену выше EMA200 */
+        let ok=f!==null&&sl!==null&&rvl!==null&&mh!==null
+          &&close>f&&f>sl&&mh>0&&rvl>=50&&rvl<=70;
+        if(scanTf==='1d'){            /* дневная стратегия: цена выше EMA200 и тренд по ADX */
           const le=ema(cl,c.emas[2]);const lv=le[le.length-1];
-          ok=ok&&lv!==null&&close>lv;
+          const av=adxC(rows4h,14).adx[rows4h.length-1];
+          ok=ok&&lv!==null&&close>lv&&av!==null&&av>20;
         }
         if(ok){lastPrices[t]=close;found.push({t:t,name:list[i][1]||tickerNames[t]||'',price:close,rsi:rvl,tp:(computeTP(rows4h)||{}).tp});}
       }
@@ -1571,13 +1613,81 @@ function restoreUIState(){
   });
 })();
 
+/* ---------- бэктест новой стратегии на загруженной истории ----------
+   Правила: цена>EMA20>EMA50, MACD hist>0, RSI 50–70, ADX(14) дневной>20.
+   Вход: открытие следующей свечи. Выход: трейлинг-стоп 3×ATR(14) от максимума 22 свечей
+   (стартовый стоп: минимум 10 свечей − 0,5×ATR), лимит 60 баров. Без комиссий. */
+function backtestRows(rows,drows){
+  const n=rows.length;if(n<90)return null;
+  const cl=rows.map(function(r){return r[4];});
+  const f=ema(cl,20),sl=ema(cl,50),rs=rsi(cl,14),md=macdC(cl,12,26,9),at=atr(rows,14);
+  const dadx=drows?adxC(drows,14):null,dTimes=drows?drows.map(function(r){return r[0];}):[];
+  const trades=[];let i=60;
+  while(i<n-1){
+    let av=null;
+    if(dadx){let k=dTimes.length-1;while(k>0&&dTimes[k]>rows[i][0])k--;av=dadx.adx[k];}
+    if(f[i]!==null&&sl[i]!==null&&md.hist[i]!==null&&md.hist[i]>0&&rs[i]!==null&&rs[i]>=50&&rs[i]<=70
+       &&cl[i]>f[i]&&f[i]>sl[i]&&av!==null&&av>20){
+      const entry=rows[i+1][1],a=at[i];
+      if(a){
+        let stop=Math.min.apply(null,rows.slice(Math.max(0,i-9),i+1).map(function(r){return r[3];}))-0.5*a;
+        const risk=entry-stop;
+        if(risk>0&&risk/entry<0.15){
+          let res=null,xt=null;
+          for(let j=i+1;j<n;j++){
+            if(j>i+1&&at[j]){
+              const hh=Math.max.apply(null,rows.slice(Math.max(0,j-21),j+1).map(function(r){return r[2];}));
+              stop=Math.max(stop,hh-3*at[j]);
+            }
+            if(rows[j][3]<=stop){res=stop-entry;xt=j;break;}
+            if(j-i>60){res=rows[j][4]-entry;xt=j;break;}
+          }
+          if(res===null){res=rows[n-1][4]-entry;xt=n-1;}
+          trades.push({r:res,entry:entry,R:res/risk});
+          i=xt+1;continue;
+        }
+      }
+    }
+    i++;
+  }
+  const wins=trades.filter(function(t){return t.r>0;});
+  const gp=wins.reduce(function(a,t){return a+t.r;},0);
+  const gl=-trades.filter(function(t){return t.r<=0;}).reduce(function(a,t){return a+t.r;},0);
+  let eq=100,peak=100,dd=0;
+  trades.forEach(function(t){eq*=1+t.r/t.entry;peak=Math.max(peak,eq);dd=Math.max(dd,(peak-eq)/peak*100);});
+  const bh=(cl[n-1]/cl[60]-1)*100;
+  return {n:trades.length,win:trades.length?wins.length/trades.length*100:0,
+    pf:gl?gp/gl:(gp?99:0),ret:eq-100,dd:dd,bh:bh,
+    avgR:trades.length?trades.reduce(function(a,t){return a+t.R;},0)/trades.length:0};
+}
+function runBacktest(){
+  const out=document.getElementById('btOut');
+  out.textContent='Считаю по '+TICKER+'…';
+  setTimeout(function(){
+    const parts=[];
+    [['4h','4 часа'],['1d','1 день']].forEach(function(pair){
+      const rows=RAW[pair[0]];
+      if(!rows||rows.length<90){parts.push('<b>'+pair[1]+'</b>: мало истории');return;}
+      const r=backtestRows(rows,RAW['1d']);
+      if(!r){parts.push('<b>'+pair[1]+'</b>: мало истории');return;}
+      parts.push('<b>'+pair[1]+'</b> ('+rows.length+' свечей): сделок <b>'+r.n+'</b>, '
+        +'винрейт '+r.win.toFixed(0)+'%, PF '+r.pf.toFixed(2)+', средний R '+r.avgR.toFixed(2)+'<br>'
+        +'доход <span style="color:'+(r.ret>=0?'#34d399':'#f87171')+'">'+r.ret.toFixed(1)+'%</span>, '
+        +'просадка '+r.dd.toFixed(1)+'%, купи-и-держи '+r.bh.toFixed(1)+'%');
+    });
+    out.innerHTML=parts.join('<br><br>')
+      +'<br><span style="color:#5b6472">Модель без комиссий, на загруженной истории. Выберите другую акцию и нажмите снова — так проверяются SBER, LKOH, GAZP.</span>';
+  },50);
+}
+document.getElementById('btBtn').addEventListener('click',runBacktest);
+
 /* ---------- вкладка «История сигналов» ---------- */
 function renderHistory(){
   const F={};
   document.querySelectorAll('#histTable thead [data-f]').forEach(function(el){F[el.dataset.f]=(el.value||'').trim();});
   const ABBR={'BUY':'Покупка по стратегии','BB':'Полосы Боллинджера','КАН':'Трендовый канал','SCR':'Скринер акций','ОВ':'Перепроданность','СКАЧОК':'Скачок цены','СТОП':'Трейлинг-стоп','H':'Молот','IH':'Перевёрнутый молот','E':'Поглощение','D':'Доджи','DV':'Дивергенция'};
   const NAMES_RU={'MTSS':'МТС','SBER':'Сбербанк','LKOH':'Лукойл','GAZP':'Газпром','YDEX':'Яндекс','DOMRF':'ДОМ.РФ','BANEP':'Башнефть (прив.)','LSRG':'Группа ЛСР','KLSB':'Калужская сбытовая компания','ROSN':'Роснефть','TATN':'Татнефть','NVTK':'Новатэк','GMKN':'Норникель','PLZL':'Полюс','MGNT':'Магнит','VTBR':'ВТБ','ALRS':'АЛРОСА','MOEX':'Московская биржа'};
-  const DESCR={'BUY':'Сигнал стратегии на покупку по точным индикаторам: цена > EMA, MACD выше сигнальной, RSI 50–70, объём выше среднего','BB':'Выход цены за полосу Боллинджера (20/2)','КАН':'Пробитие верхней или нижней границы трендового канала','SCR':'Скринер покупки: все условия стратегии на ТФ 4ч/1д','ОВ':'Перепроданность: RSI < 30 и цена в нижней четверти канала','СКАЧОК':'Резкое изменение цены примерно за 1 минуту','СТОП':'Касание трейлинг-стопа — сигнал зафиксировать прибыль','H':'Свечной паттерн «Молот» — возможен разворот вверх','IH':'Свечной паттерн «Перевёрнутый молот»','E':'Свечной паттерн «Поглощение» — смена направления','D':'Доджи — неопределённость рынка','DV':'Дивергенция RSI/MACD'};
+  const DESCR={'BUY':'Сигнал стратегии: цена > EMA20 > EMA50, MACD выше сигнальной, RSI 50–70, ADX(1д) > 20. Выход — по трейлинг-стопу 3×ATR','BB':'Выход цены за полосу Боллинджера (20/2)','КАН':'Пробитие верхней или нижней границы трендового канала','SCR':'Скринер покупки: все условия стратегии на ТФ 4ч/1д','ОВ':'Перепроданность: RSI < 30 и цена в нижней четверти канала','СКАЧОК':'Резкое изменение цены примерно за 1 минуту','СТОП':'Касание трейлинг-стопа — сигнал зафиксировать прибыль','H':'Свечной паттерн «Молот» — возможен разворот вверх','IH':'Свечной паттерн «Перевёрнутый молот»','E':'Свечной паттерн «Поглощение» — смена направления','D':'Доджи — неопределённость рынка','DV':'Дивергенция RSI/MACD'};
   const TFN={'1h':'1 час','4h':'4 часа','1d':'1 день','ov4':'4 часа'};
   const low=function(x){return String(x).toLowerCase();};
   const has=function(val,f){return !f||low(val).indexOf(low(f))>=0;};
@@ -1647,7 +1757,7 @@ document.getElementById('histClear').addEventListener('click',function(){
   renderHistory();renderJournal();
 });
 document.getElementById('histCsv').addEventListener('click',function(){
-  const DESCR_CSV={'BUY':'Сигнал стратегии на покупку по индикаторам','BB':'Выход за полосу Боллинджера','КАН':'Пробитие границы канала','SCR':'Скринер: все условия покупки','ОВ':'Перепроданность RSI<30','СКАЧОК':'Резкий скачок цены','СТОП':'Срабатывание трейлинг-стопа','H':'Молот','IH':'Перевёрнутый молот','E':'Поглощение','D':'Доджи','DV':'Дивергенция RSI/MACD'};
+  const DESCR_CSV={'BUY':'Стратегия: EMA+MACD+RSI+ADX(1д)>20','BB':'Выход за полосу Боллинджера','КАН':'Пробитие границы канала','SCR':'Скринер: все условия покупки','ОВ':'Перепроданность RSI<30','СКАЧОК':'Резкий скачок цены','СТОП':'Срабатывание трейлинг-стопа','H':'Молот','IH':'Перевёрнутый молот','E':'Поглощение','D':'Доджи','DV':'Дивергенция RSI/MACD'};
   const NAMES_CSV={'MTSS':'МТС','SBER':'Сбербанк','LKOH':'Лукойл','GAZP':'Газпром','YDEX':'Яндекс','DOMRF':'ДОМ.РФ','BANEP':'Башнефть (прив.)','LSRG':'Группа ЛСР','KLSB':'Калужская сбытовая компания'};
   const lines=['Дата;Время;Акция;Компания;Сигнал;Таймфрейм;Расшифровка;Направление;Цена'];
   sigJournal.forEach(function(sg){
