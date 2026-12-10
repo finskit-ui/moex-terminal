@@ -291,7 +291,7 @@
     <div class="panel-title" style="margin:12px 0 2px;display:flex;align-items:center;justify-content:space-between;gap:8px;">Журнал сигналов
       <button id="histBtn" type="button" style="background:#1a2030;border:1px solid #2a2e39;color:#d1d4dc;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;">История сигналов</button></div>
     <div id="sigLog"></div>
-    <div class="stop-note">Стоп: минимум предыдущих 10 свечей минус 0,5 ATR. Сигнал рассчитывается по текущей свече и может измениться до её закрытия. Это технический ориентир, а не инвестиционная рекомендация.</div>
+    <div class="stop-note">Стоп: 2×ATR от цены входа; выход — трейлинг 3×ATR от максимума 22 свечей. Сигнал рассчитывается по текущей свече и может измениться до её закрытия. Это технический ориентир, а не инвестиционная рекомендация.</div>
     <span id="signalUpdated"></span>
   </aside>
 </div>
@@ -405,10 +405,8 @@ function atr(rows,p=14){const out=new Array(rows.length).fill(null);let avg=0;
 function computeTP(rows){
   const n=rows.length;if(n<15)return null;
   const entry=rows[n-1][4];
-  const recent=rows.slice(Math.max(0,n-10),n);
-  const support=Math.min.apply(null,recent.map(r=>r[3]));
   const a=atr(rows,14);const av=a[a.length-1];
-  const stop=support-av*0.5;
+  const stop=entry-2*av;
   const risk=entry-stop;
   if(!Number.isFinite(risk)||risk<=0)return null;
   return {entry:entry,stop:stop,risk:risk,tp:entry+2*risk};
@@ -453,14 +451,16 @@ function evaluateSignal(tfKey,d,rows){
     {ok:ml!==null&&ms!==null&&mh>0,label:'MACD выше сигнальной, гистограмма > 0',value:`${ml===null?'—':fmt.format(ml)} / ${ms===null?'—':fmt.format(ms)}`},
     {ok:rv!==null&&rv>=50&&rv<=70,label:'RSI в диапазоне 50–70',value:rv===null?'—':rv.toFixed(1)}
   ];
-  /* фильтр режима рынка: ADX(14) на дневном ТФ > 20 (флет отсекается) */
-  const dd=RAW['1d'];let adxDaily=null;
-  if(dd&&dd.length>40){const aa=adxC(dd,14);adxDaily=aa.adx[aa.adx.length-1];}
-  checks.push({ok:adxDaily!==null&&adxDaily>20,label:'ADX(14) на дневке > 20 — есть тренд',value:adxDaily===null?'—':adxDaily.toFixed(1)});
-  if(tfKey==='1d'&&d.ema[2]){const long=d.ema[2],lv=long.data[i];checks.push({ok:lv!==null&&close>lv,label:`Цена выше EMA ${long.p}`,value:lv===null?'—':fmt.format(lv)});}
+  /* ADX-фильтр — ТОЛЬКО на дневном ТФ (на 4ч по тестам режет лучшие сделки) */
+  if(tfKey==='1d'){
+    const aa=d.adxD,adxV=aa.adx[i];
+    checks.push({ok:adxV!==null&&adxV>20,label:'ADX(14) > 20 — есть тренд',value:adxV===null?'—':adxV.toFixed(1)});
+  }
+  /* EMA200-фильтр убран по результатам бэктеста */
   const recent=rows.slice(Math.max(0,i-10),i),support=recent.length?Math.min(...recent.map(r=>r[3])):rows[i][3];
   const atrValue=d.atr[i]||0;
-  let stop=support-atrValue*.5;
+  /* стратегия «Тренд + трейлинг 2.0»: стартовый стоп = 2×ATR от цены */
+  let stop=close-2*atrValue;
   if(!Number.isFinite(stop)||stop<=0||stop>=close)stop=Math.max(.01,close-2*atrValue);
   return{buy:checks.every(x=>x.ok),checks,close,stop,atrValue,support,risk:(close-stop)/close*100,time:d.times[i]};
 }
@@ -882,15 +882,14 @@ function updateStopLine(last){
   const c=(typeof last==='number'&&last>0)?last:rows[n-1][4];
   const a=atr(rows,14),av=a[n-1];
   if(!Number.isFinite(av)||av<=0)return;
-  /* технические уровни: «шанделье» (максимум 22 свечей минус 3 ATR)
-     и стоп под ближайшим минимумом 10 свечей минус 0.5 ATR */
+  /* «Тренд + трейлинг 2.0»: стартовый стоп 2×ATR от цены,
+     дальше — «шанделье»: максимум 22 свечей минус 3×ATR, только вверх */
   const hh=Math.max.apply(null,rows.slice(Math.max(0,n-22),n).map(function(r){return r[2];}));
-  const ll=Math.min.apply(null,rows.slice(Math.max(0,n-10),n).map(function(r){return r[3];}));
-  let cand=Math.max(hh-3*av, ll-0.5*av);
-  cand=Math.min(cand,c*0.997);           /* стоп всегда ниже текущей цены */
   const key=TICKER;
   const prev=trailStops[key]?trailStops[key].stop:0;
-  const stop=prev?Math.max(prev,cand):cand;   /* трейлинг: только вверх */
+  let cand=prev?Math.max(prev,hh-3*av):(c-2*av);
+  if(!prev)cand=Math.min(cand,c*0.997);  /* стартовый стоп — ниже текущей цены */
+  const stop=cand;
   trailStops[key]={stop:stop,time:Date.now()};
   try{localStorage.setItem('trailStops',JSON.stringify(trailStops));}catch(e){}
   /* перерисовка красной пунктирной линии */
@@ -1374,10 +1373,9 @@ async function scanStocks(){
       }else{
         let ok=f!==null&&sl!==null&&rvl!==null&&mh!==null
           &&close>f&&f>sl&&mh>0&&rvl>=50&&rvl<=70;
-        if(scanTf==='1d'){            /* дневная стратегия: цена выше EMA200 и тренд по ADX */
-          const le=ema(cl,c.emas[2]);const lv=le[le.length-1];
+        if(scanTf==='1d'){            /* дневная стратегия: только ADX>20 дополнительно */
           const av=adxC(rows4h,14).adx[rows4h.length-1];
-          ok=ok&&lv!==null&&close>lv&&av!==null&&av>20;
+          ok=ok&&av!==null&&av>20;
         }
         if(ok){lastPrices[t]=close;found.push({t:t,name:list[i][1]||tickerNames[t]||'',price:close,rsi:rvl,tp:(computeTP(rows4h)||{}).tp});}
       }
@@ -1617,20 +1615,20 @@ function restoreUIState(){
    Правила: цена>EMA20>EMA50, MACD hist>0, RSI 50–70, ADX(14) дневной>20.
    Вход: открытие следующей свечи. Выход: трейлинг-стоп 3×ATR(14) от максимума 22 свечей
    (стартовый стоп: минимум 10 свечей − 0,5×ATR), лимит 60 баров. Без комиссий. */
-function backtestRows(rows,drows){
+function backtestRows(rows,drows,useAdx){
   const n=rows.length;if(n<90)return null;
   const cl=rows.map(function(r){return r[4];});
   const f=ema(cl,20),sl=ema(cl,50),rs=rsi(cl,14),md=macdC(cl,12,26,9),at=atr(rows,14);
-  const dadx=drows?adxC(drows,14):null,dTimes=drows?drows.map(function(r){return r[0];}):[];
+  /* ADX>20 — только для дневного ТФ */
+  const adxOwn=useAdx?adxC(rows,14):null;
   const trades=[];let i=60;
   while(i<n-1){
-    let av=null;
-    if(dadx){let k=dTimes.length-1;while(k>0&&dTimes[k]>rows[i][0])k--;av=dadx.adx[k];}
+    const adxOk=!adxOwn||(adxOwn.adx[i]!==null&&adxOwn.adx[i]>20);
     if(f[i]!==null&&sl[i]!==null&&md.hist[i]!==null&&md.hist[i]>0&&rs[i]!==null&&rs[i]>=50&&rs[i]<=70
-       &&cl[i]>f[i]&&f[i]>sl[i]&&av!==null&&av>20){
+       &&cl[i]>f[i]&&f[i]>sl[i]&&adxOk){
       const entry=rows[i+1][1],a=at[i];
       if(a){
-        let stop=Math.min.apply(null,rows.slice(Math.max(0,i-9),i+1).map(function(r){return r[3];}))-0.5*a;
+        let stop=entry-2*a;   /* стартовый стоп 2×ATR */
         const risk=entry-stop;
         if(risk>0&&risk/entry<0.15){
           let res=null,xt=null;
@@ -1668,7 +1666,7 @@ function runBacktest(){
     [['4h','4 часа'],['1d','1 день']].forEach(function(pair){
       const rows=RAW[pair[0]];
       if(!rows||rows.length<90){parts.push('<b>'+pair[1]+'</b>: мало истории');return;}
-      const r=backtestRows(rows,RAW['1d']);
+      const r=backtestRows(rows,RAW['1d'],pair[0]==='1d');
       if(!r){parts.push('<b>'+pair[1]+'</b>: мало истории');return;}
       parts.push('<b>'+pair[1]+'</b> ('+rows.length+' свечей): сделок <b>'+r.n+'</b>, '
         +'винрейт '+r.win.toFixed(0)+'%, PF '+r.pf.toFixed(2)+', средний R '+r.avgR.toFixed(2)+'<br>'
@@ -1687,7 +1685,7 @@ function renderHistory(){
   document.querySelectorAll('#histTable thead [data-f]').forEach(function(el){F[el.dataset.f]=(el.value||'').trim();});
   const ABBR={'BUY':'Покупка по стратегии','BB':'Полосы Боллинджера','КАН':'Трендовый канал','SCR':'Скринер акций','ОВ':'Перепроданность','СКАЧОК':'Скачок цены','СТОП':'Трейлинг-стоп','H':'Молот','IH':'Перевёрнутый молот','E':'Поглощение','D':'Доджи','DV':'Дивергенция'};
   const NAMES_RU={'MTSS':'МТС','SBER':'Сбербанк','LKOH':'Лукойл','GAZP':'Газпром','YDEX':'Яндекс','DOMRF':'ДОМ.РФ','BANEP':'Башнефть (прив.)','LSRG':'Группа ЛСР','KLSB':'Калужская сбытовая компания','ROSN':'Роснефть','TATN':'Татнефть','NVTK':'Новатэк','GMKN':'Норникель','PLZL':'Полюс','MGNT':'Магнит','VTBR':'ВТБ','ALRS':'АЛРОСА','MOEX':'Московская биржа'};
-  const DESCR={'BUY':'Сигнал стратегии: цена > EMA20 > EMA50, MACD выше сигнальной, RSI 50–70, ADX(1д) > 20. Выход — по трейлинг-стопу 3×ATR','BB':'Выход цены за полосу Боллинджера (20/2)','КАН':'Пробитие верхней или нижней границы трендового канала','SCR':'Скринер покупки: все условия стратегии на ТФ 4ч/1д','ОВ':'Перепроданность: RSI < 30 и цена в нижней четверти канала','СКАЧОК':'Резкое изменение цены примерно за 1 минуту','СТОП':'Касание трейлинг-стопа — сигнал зафиксировать прибыль','H':'Свечной паттерн «Молот» — возможен разворот вверх','IH':'Свечной паттерн «Перевёрнутый молот»','E':'Свечной паттерн «Поглощение» — смена направления','D':'Доджи — неопределённость рынка','DV':'Дивергенция RSI/MACD'};
+  const DESCR={'BUY':'Тренд + трейлинг 2.0: цена > EMA20 > EMA50, MACD > 0, RSI 50–70; на 1д + ADX > 20. Стоп 2×ATR, выход — трейлинг 3×ATR','BB':'Выход цены за полосу Боллинджера (20/2)','КАН':'Пробитие верхней или нижней границы трендового канала','SCR':'Скринер покупки: все условия стратегии на ТФ 4ч/1д','ОВ':'Перепроданность: RSI < 30 и цена в нижней четверти канала','СКАЧОК':'Резкое изменение цены примерно за 1 минуту','СТОП':'Касание трейлинг-стопа — сигнал зафиксировать прибыль','H':'Свечной паттерн «Молот» — возможен разворот вверх','IH':'Свечной паттерн «Перевёрнутый молот»','E':'Свечной паттерн «Поглощение» — смена направления','D':'Доджи — неопределённость рынка','DV':'Дивергенция RSI/MACD'};
   const TFN={'1h':'1 час','4h':'4 часа','1d':'1 день','ov4':'4 часа'};
   const low=function(x){return String(x).toLowerCase();};
   const has=function(val,f){return !f||low(val).indexOf(low(f))>=0;};
@@ -1757,7 +1755,7 @@ document.getElementById('histClear').addEventListener('click',function(){
   renderHistory();renderJournal();
 });
 document.getElementById('histCsv').addEventListener('click',function(){
-  const DESCR_CSV={'BUY':'Стратегия: EMA+MACD+RSI+ADX(1д)>20','BB':'Выход за полосу Боллинджера','КАН':'Пробитие границы канала','SCR':'Скринер: все условия покупки','ОВ':'Перепроданность RSI<30','СКАЧОК':'Резкий скачок цены','СТОП':'Срабатывание трейлинг-стопа','H':'Молот','IH':'Перевёрнутый молот','E':'Поглощение','D':'Доджи','DV':'Дивергенция RSI/MACD'};
+  const DESCR_CSV={'BUY':'Тренд+трейлинг 2.0: EMA+MACD+RSI (+ADX на 1д)','BB':'Выход за полосу Боллинджера','КАН':'Пробитие границы канала','SCR':'Скринер: все условия покупки','ОВ':'Перепроданность RSI<30','СКАЧОК':'Резкий скачок цены','СТОП':'Срабатывание трейлинг-стопа','H':'Молот','IH':'Перевёрнутый молот','E':'Поглощение','D':'Доджи','DV':'Дивергенция RSI/MACD'};
   const NAMES_CSV={'MTSS':'МТС','SBER':'Сбербанк','LKOH':'Лукойл','GAZP':'Газпром','YDEX':'Яндекс','DOMRF':'ДОМ.РФ','BANEP':'Башнефть (прив.)','LSRG':'Группа ЛСР','KLSB':'Калужская сбытовая компания'};
   const lines=['Дата;Время;Акция;Компания;Сигнал;Таймфрейм;Расшифровка;Направление;Цена'];
   sigJournal.forEach(function(sg){
