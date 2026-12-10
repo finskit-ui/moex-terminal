@@ -182,6 +182,14 @@
 #histTable td.resDn{color:#f87171;background:rgba(248,113,113,.12);}
 #histTable tr.hist-buy td.resUp{background:rgba(52,211,153,.25);}
 #histTable tr.hist-buy td.resDn{background:rgba(248,113,113,.25);}
+
+#histTable td.sigAbbr{white-space:normal;min-width:110px;font-size:11px;color:#c9d4e8;font-weight:600;}
+
+/* строка фильтров по столбцам */
+#histTable tr.histFilters th{position:sticky;top:33px;background:#151b29;padding:4px 6px;z-index:1;}
+#histTable tr.histFilters input,#histTable tr.histFilters select{width:100%;min-width:60px;box-sizing:border-box;background:#0d1117;border:1px solid #2a2e39;color:#d1d4dc;border-radius:4px;padding:4px 6px;font-size:11px;}
+#histTable tr.histFilters input:focus,#histTable tr.histFilters select:focus{border-color:#2962ff;outline:none;}
+#histHead button#histReset{border-color:#2962ff;color:#7dd3fc;}
 </style>
 <base target="_blank">
 </head>
@@ -271,14 +279,31 @@
   <div id="histWin" role="dialog" aria-label="История сигналов">
     <div id="histHead">
       <b>История сигналов</b>
-      <input id="histTk" placeholder="Акция, напр. MTSS">
-      <select id="histType"><option value="">Все сигналы</option></select>
+      <button id="histReset" type="button">Сбросить фильтры</button>
       <button id="histCsv" type="button">Экспорт CSV</button>
       <button id="histClear" type="button">Очистить</button>
       <button id="histClose" type="button">✕ Закрыть</button>
     </div>
     <div id="histMeta"></div>
-    <div id="histScroll"><table id="histTable"></table></div>
+    <div id="histScroll"><table id="histTable">
+      <thead>
+        <tr><th>Дата</th><th>Время (мск)</th><th>Акция</th><th>Компания</th><th>Сигнал</th><th>Обозначение</th><th>Таймфрейм</th><th>Расшифровка</th><th>Направление</th><th>Цена, ₽</th><th>Результат сейчас</th></tr>
+        <tr class="histFilters">
+          <th><input data-f="date" placeholder="дд.мм.гггг"></th>
+          <th><input data-f="time" placeholder="чч:мм"></th>
+          <th><input data-f="tk" placeholder="MTSS"></th>
+          <th><input data-f="comp" placeholder="название"></th>
+          <th><select data-f="type"><option value="">Все</option><option>BUY</option><option>BB</option><option>КАН</option><option>SCR</option><option>ОВ</option><option>СКАЧОК</option><option>СТОП</option><option>H</option><option>IH</option><option>E</option><option>D</option><option>DV</option></select></th>
+          <th><input data-f="abbr" placeholder="обозначение"></th>
+          <th><select data-f="tf"><option value="">Все</option><option value="1h">1 час</option><option value="4h">4 часа</option><option value="1d">1 день</option><option value="ov4">Перепрод. (4ч)</option></select></th>
+          <th><input data-f="descr" placeholder="текст"></th>
+          <th><select data-f="dir"><option value="">Все</option><option value="1">Вверх</option><option value="-1">Вниз</option><option value="0">Нейтр.</option></select></th>
+          <th><input data-f="price" placeholder="цена"></th>
+          <th><select data-f="res"><option value="">Все</option><option value="up">Плюс</option><option value="dn">Минус</option></select></th>
+        </tr>
+      </thead>
+      <tbody id="histTbody"></tbody>
+    </table></div>
   </div>
 </div>
 <div id="jumpToast" role="status" aria-live="polite"><strong>Скачок цены</strong><span id="jumpToastText"></span></div>
@@ -1532,38 +1557,41 @@ function restoreUIState(){
 
 /* ---------- вкладка «История сигналов» ---------- */
 function renderHistory(){
-  const q=(document.getElementById('histTk').value||'').trim().toUpperCase();
-  const sel=document.getElementById('histType');
-  const cur=sel.value,types=[];
-  sigJournal.forEach(function(sg){if(types.indexOf(sg.type)<0)types.push(sg.type);});
-  sel.innerHTML='<option value="">Все сигналы</option>'+types.map(function(t){return '<option>'+t+'</option>';}).join('');
-  sel.value=types.indexOf(cur)>=0?cur:'';
-  const tp=sel.value;
-  const list=sigJournal.filter(function(sg){return (!q||sg.tk.toUpperCase().indexOf(q)>=0)&&(!tp||sg.type===tp);});
-  const NAMES_RU={
-    'MTSS':'МТС','SBER':'Сбербанк','LKOH':'Лукойл','GAZP':'Газпром','YDEX':'Яндекс',
-    'DOMRF':'ДОМ.РФ','BANEP':'Башнефть (прив.)','LSRG':'Группа ЛСР','KLSB':'Калужская сбытовая компания',
-    'ROSN':'Роснефть','TATN':'Татнефть','NVTK':'Новатэк','GMKN':'Норникель','PLZL':'Полюс',
-    'SNGSP':'Сургутнефтегаз (прив.)','MGNT':'Магнит','VTBR':'ВТБ','ALRS':'АЛРОСА','MOEX':'Московская биржа'
-  };
-  const DESCR={
-    'BUY':'Сигнал стратегии на покупку по точным индикаторам: цена > EMA, MACD выше сигнальной, RSI 50–70, объём выше среднего',
-    'BB':'Выход цены за полосу Боллинджера (20/2): вверх — сила, вниз — слабость',
-    'КАН':'Пробитие верхней или нижней границы трендового канала',
-    'SCR':'Скринер покупки: выполнены все условия стратегии на ТФ 4ч/1д',
-    'ОВ':'Перепроданность: RSI < 30 и цена в нижней четверти канала',
-    'СКАЧОК':'Резкое изменение цены примерно за 1 минуту',
-    'СТОП':'Касание трейлинг-стопа — сигнал зафиксировать прибыль',
-    'H':'Свечной паттерн «Молот» — возможен разворот вверх',
-    'IH':'Свечной паттерн «Перевёрнутый молот»',
-    'E':'Свечной паттерн «Поглощение» — смена направления',
-    'D':'Доджи — неопределённость рынка',
-    'DV':'Дивергенция RSI/MACD: цена обновила экстремум, индикатор — нет'
-  };
-  document.getElementById('histMeta').textContent='Всего записей: '+sigJournal.length+' · показано: '+list.length+' · хранятся до 2000 последних, сохраняются между сессиями';
+  const F={};
+  document.querySelectorAll('#histTable thead [data-f]').forEach(function(el){F[el.dataset.f]=(el.value||'').trim();});
+  const ABBR={'BUY':'Покупка по стратегии','BB':'Полосы Боллинджера','КАН':'Трендовый канал','SCR':'Скринер акций','ОВ':'Перепроданность','СКАЧОК':'Скачок цены','СТОП':'Трейлинг-стоп','H':'Молот','IH':'Перевёрнутый молот','E':'Поглощение','D':'Доджи','DV':'Дивергенция'};
+  const NAMES_RU={'MTSS':'МТС','SBER':'Сбербанк','LKOH':'Лукойл','GAZP':'Газпром','YDEX':'Яндекс','DOMRF':'ДОМ.РФ','BANEP':'Башнефть (прив.)','LSRG':'Группа ЛСР','KLSB':'Калужская сбытовая компания','ROSN':'Роснефть','TATN':'Татнефть','NVTK':'Новатэк','GMKN':'Норникель','PLZL':'Полюс','MGNT':'Магнит','VTBR':'ВТБ','ALRS':'АЛРОСА','MOEX':'Московская биржа'};
+  const DESCR={'BUY':'Сигнал стратегии на покупку по точным индикаторам: цена > EMA, MACD выше сигнальной, RSI 50–70, объём выше среднего','BB':'Выход цены за полосу Боллинджера (20/2)','КАН':'Пробитие верхней или нижней границы трендового канала','SCR':'Скринер покупки: все условия стратегии на ТФ 4ч/1д','ОВ':'Перепроданность: RSI < 30 и цена в нижней четверти канала','СКАЧОК':'Резкое изменение цены примерно за 1 минуту','СТОП':'Касание трейлинг-стопа — сигнал зафиксировать прибыль','H':'Свечной паттерн «Молот» — возможен разворот вверх','IH':'Свечной паттерн «Перевёрнутый молот»','E':'Свечной паттерн «Поглощение» — смена направления','D':'Доджи — неопределённость рынка','DV':'Дивергенция RSI/MACD'};
+  const TFN={'1h':'1 час','4h':'4 часа','1d':'1 день','ov4':'4 часа'};
+  const low=function(x){return String(x).toLowerCase();};
+  const has=function(val,f){return !f||low(val).indexOf(low(f))>=0;};
+  const list=sigJournal.filter(function(sg){
+    const d=new Date(sg.t);
+    const comp=tickerNames[sg.tk]||NAMES_RU[sg.tk]||'';
+    const abbr=ABBR[sg.type]||sg.type;
+    const descr=DESCR[sg.type]||sg.type;
+    const lp=lastPrices[sg.tk]||(sg.tk===TICKER?lastTickPrice:null);
+    const r=(lp&&sg.price>0)?(lp-sg.price)/sg.price*(sg.dir||1)*100:null;
+    if(!has(d.toLocaleDateString('ru-RU'),F.date))return false;
+    if(!has(d.toLocaleTimeString('ru-RU'),F.time))return false;
+    if(!has(sg.tk,F.tk))return false;
+    if(!has(comp,F.comp))return false;
+    if(F.type&&sg.type!==F.type)return false;
+    if(!has(abbr,F.abbr))return false;
+    if(F.tf&&sg.tf!==F.tf&&!(F.tf==='4h'&&sg.tf==='ov4'))return false;
+    if(!has(descr,F.descr))return false;
+    if(F.dir!==''&&String(sg.dir||0)!==F.dir)return false;
+    if(!has(fmt.format(sg.price),F.price))return false;
+    if(F.res==='up'&&!(r!==null&&r>=0))return false;
+    if(F.res==='dn'&&!(r!==null&&r<0))return false;
+    return true;
+  });
+  document.getElementById('histMeta').textContent='Всего записей: '+sigJournal.length+' · показано: '+list.length+' · фильтры по каждому столбцу — под заголовками';
   const rows=list.map(function(sg){
     const d=new Date(sg.t);
+    const isBuy=sg.type==='BUY';
     const dir=sg.dir>0?'<span style="color:#34d399">&#9650; вверх</span>':sg.dir<0?'<span style="color:#f87171">&#9660; вниз</span>':'—';
+    const comp=tickerNames[sg.tk]||NAMES_RU[sg.tk]||'';
     let res='—',resCls='';
     const lp=lastPrices[sg.tk]||(sg.tk===TICKER?lastTickPrice:null);
     if(lp&&sg.price>0){
@@ -1571,19 +1599,16 @@ function renderHistory(){
       resCls=r>=0?'resUp':'resDn';
       res=(r>=0?'+':'')+r.toFixed(2)+'%';
     }
-    const tfName={'1h':'1 час','4h':'4 часа','1d':'1 день','ov4':'4 часа'}[sg.tf]||'—';
-    const isBuy=sg.type==='BUY';
-    const typeCell=isBuy?'<span class="sigBuy">BUY</span>':sg.type;
-    const descr=DESCR[sg.type]||sg.type;
-    const comp=tickerNames[sg.tk]||NAMES_RU[sg.tk]||'';
     return '<tr'+(isBuy?' class="hist-buy"':'')+'><td>'+d.toLocaleDateString('ru-RU')+'</td><td>'+d.toLocaleTimeString('ru-RU')+'</td>'
-      +'<td><b>'+sg.tk+'</b></td><td class="sigComp">'+comp+'</td><td>'+typeCell+'</td>'
-      +'<td class="sigTf">'+tfName+'</td><td class="sigDesc">'+descr+'</td><td>'+dir+'</td>'
+      +'<td><b>'+sg.tk+'</b></td><td class="sigComp">'+comp+'</td>'
+      +'<td>'+(isBuy?'<span class="sigBuy">BUY</span>':sg.type)+'</td>'
+      +'<td class="sigAbbr">'+(ABBR[sg.type]||sg.type)+'</td>'
+      +'<td class="sigTf">'+(TFN[sg.tf]||'—')+'</td>'
+      +'<td class="sigDesc">'+(DESCR[sg.type]||sg.type)+'</td><td>'+dir+'</td>'
       +'<td>'+fmt.format(sg.price)+'</td><td class="sigRes '+resCls+'">'+res+'</td></tr>';
   }).join('');
-  document.getElementById('histTable').innerHTML=
-    '<thead><tr><th>Дата</th><th>Время (мск)</th><th>Акция</th><th>Компания</th><th>Сигнал</th><th>Таймфрейм</th><th>Расшифровка</th><th>Направление</th><th>Цена, ₽</th><th>Результат сейчас</th></tr></thead><tbody>'
-    +(rows||'<tr><td colspan="10" style="text-align:center;color:#5b6472;padding:30px;">Сигналов пока нет</td></tr>')+'</tbody>';
+  document.getElementById('histTbody').innerHTML=
+    rows||'<tr><td colspan="11" style="text-align:center;color:#5b6472;padding:30px;">Ничего не найдено — измените фильтры</td></tr>';
 }
 function openHistory(){renderHistory();document.getElementById('histOverlay').style.display='flex';}
 function closeHistory(){document.getElementById('histOverlay').style.display='none';}
@@ -1591,8 +1616,14 @@ document.getElementById('histBtn').addEventListener('click',openHistory);
 document.getElementById('histClose').addEventListener('click',closeHistory);
 document.getElementById('histOverlay').addEventListener('click',function(e){if(e.target.id==='histOverlay')closeHistory();});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeHistory();});
-document.getElementById('histTk').addEventListener('input',renderHistory);
-document.getElementById('histType').addEventListener('change',renderHistory);
+document.querySelectorAll('#histTable thead [data-f]').forEach(function(el){
+  el.addEventListener('input',renderHistory);
+  el.addEventListener('change',renderHistory);
+});
+document.getElementById('histReset').addEventListener('click',function(){
+  document.querySelectorAll('#histTable thead [data-f]').forEach(function(el){el.value='';});
+  renderHistory();
+});
 document.getElementById('histClear').addEventListener('click',function(){
   if(!confirm('Удалить всю историю сигналов?'))return;
   sigJournal.length=0;
