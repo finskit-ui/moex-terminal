@@ -477,10 +477,13 @@ function evaluateSignal(tfKey,d,rows){
     {ok:ml!==null&&ms!==null&&mh>0,label:'MACD выше сигнальной, гистограмма > 0',value:`${ml===null?'—':fmt.format(ml)} / ${ms===null?'—':fmt.format(ms)}`},
     {ok:rv!==null&&rv>=50&&rv<=70,label:'RSI в диапазоне 50–70',value:rv===null?'—':rv.toFixed(1)}
   ];
-  /* ADX-фильтр — ТОЛЬКО на дневном ТФ (на 4ч по тестам режет лучшие сделки) */
+  /* ADX: на 1д — обязательное условие, на 1ч/4ч — справочная строка */
+  const adxV=d.adxD.adx[i];
   if(tfKey==='1d'){
-    const aa=d.adxD,adxV=aa.adx[i];
     checks.push({ok:adxV!==null&&adxV>20,label:'ADX(14) > 20 — есть тренд',value:adxV===null?'—':adxV.toFixed(1)});
+  }else{
+    checks.push({ok:true,info:true,label:'ADX(14) — справочно (фильтр работает на 1д)',
+      value:adxV===null?'—':adxV.toFixed(1)+(adxV>20?' · тренд':' · флет')});
   }
   /* EMA200-фильтр убран по результатам бэктеста */
   const recent=rows.slice(Math.max(0,i-10),i),support=recent.length?Math.min(...recent.map(r=>r[3])):rows[i][3];
@@ -488,13 +491,13 @@ function evaluateSignal(tfKey,d,rows){
   /* стратегия «Тренд + трейлинг 2.0»: стартовый стоп = 2×ATR от цены */
   let stop=close-2*atrValue;
   if(!Number.isFinite(stop)||stop<=0||stop>=close)stop=Math.max(.01,close-2*atrValue);
-  return{buy:checks.every(x=>x.ok),checks,close,stop,atrValue,support,risk:(close-stop)/close*100,time:d.times[i]};
+  return{buy:checks.filter(x=>!x.info).every(x=>x.ok),checks,close,stop,atrValue,support,risk:(close-stop)/close*100,time:d.times[i]};
 }
 function updateSignal(tfKey,d,rows,cs){
-  const s=evaluateSignal(tfKey,d,rows),passed=s.checks.filter(x=>x.ok).length;
+  const s=evaluateSignal(tfKey,d,rows),passed=s.checks.filter(x=>x.ok&&!x.info).length,total=s.checks.filter(x=>!x.info).length;
   document.getElementById('signalTf').textContent=tfKey;
   const title=document.getElementById('signalTitle');title.textContent=s.buy?'ПОКУПКА':'ЖДАТЬ';title.className=s.buy?'buy':'';
-  document.getElementById('signalText').textContent=s.buy?`Все ${s.checks.length} условий выполнены на текущей свече.`:`Выполнено ${passed} из ${s.checks.length} условий. Вход без полного подтверждения не сигнализируется.`;
+  document.getElementById('signalText').textContent=s.buy?`Все ${total} условий выполнены на текущей свече.`:`Выполнено ${passed} из ${total} условий. Вход без полного подтверждения не сигнализируется.`;
   document.getElementById('entryValue').textContent=fmt.format(s.close)+' ₽';
   document.getElementById('stopValue').textContent=fmt.format(s.stop)+' ₽';
   document.getElementById('riskValue').textContent=s.risk.toFixed(2)+'%';
