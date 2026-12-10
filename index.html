@@ -1028,7 +1028,7 @@ function jumpAlert(pct,from,to){
   el.querySelector('strong').textContent=pct>0?'Резкий скачок ВВЕРХ':'Резкий скачок ВНИЗ';
   el.querySelector('strong').style.color=pct>0?'#34d399':'#f87171';
   document.getElementById('jumpToastText').textContent=
-    '${TICKER}: '+fmt.format(from)+' \u2192 '+fmt.format(to)+' \u20bd ('+(pct>=0?'+':'')+pct.toFixed(2)+'% за ~1 мин)';
+    TICKER+': '+fmt.format(from)+' \u2192 '+fmt.format(to)+' \u20bd ('+(pct>=0?'+':'')+pct.toFixed(2)+'% за ~1 мин)';
   el.classList.add('show');
   clearTimeout(jumpToastTimer);jumpToastTimer=setTimeout(function(){el.classList.remove('show');},12000);
 }
@@ -1056,7 +1056,7 @@ function channelAlert(up,last,level){
   el.querySelector('strong').textContent=up?'Пробитие ВЕРХНЕЙ границы канала':'Пробитие НИЖНЕЙ границы канала';
   el.querySelector('strong').style.color=up?'#22d3ee':'#f87171';
   document.getElementById('jumpToastText').textContent=
-    '${TICKER}: '+fmt.format(last)+' \u20bd ('+(up?'выше':'ниже')+' уровня '+fmt.format(level)+' \u20bd)';
+    TICKER+': '+fmt.format(last)+' \u20bd ('+(up?'выше':'ниже')+' уровня '+fmt.format(level)+' \u20bd)';
   el.classList.add('show');
   clearTimeout(jumpToastTimer);jumpToastTimer=setTimeout(function(){el.classList.remove('show');},12000);
 }
