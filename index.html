@@ -501,7 +501,7 @@ function updateSignal(tfKey,d,rows,cs){
   document.getElementById('atrValue').textContent=fmt.format(s.atrValue)+' ₽';
   document.getElementById('conditions').innerHTML=s.checks.map(c=>`<li class="${c.ok?'ok':''}"><span class="check" aria-hidden="true"></span><span>${c.label}<br><small>${c.value}</small></span></li>`).join('');
   document.getElementById('signalUpdated').textContent='Свеча: '+t2s(s.time)+' МСК';
-  cs.createPriceLine({price:s.stop,color:s.buy?DN:'#787b86',lineWidth:1,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:'Стоп'});
+  /* линию стопа рисует только updateStopLine() — единая трейлинг-линия */
   if(s.buy)notifyBuy(tfKey,s);
   return s;
 }
@@ -510,6 +510,10 @@ function notifyBuy(tfKey,s){
   if(navigator.vibrate)navigator.vibrate([200,100,200,100,500]);
   const text=`${TICKER} · ${tfKey}: вход около ${fmt.format(s.close)} ₽, ориентировочный стоп ${fmt.format(s.stop)} ₽ (риск ${s.risk.toFixed(2)}%).`;
   logSignal(TICKER,'BUY',1,s.close,0,tfKey);
+  /* новый сигнал = новая сделка: трейлинг-стоп начинается заново от 2×ATR */
+  delete trailStops[TICKER];delete stopAlerted[TICKER];
+  try{localStorage.setItem('trailStops',JSON.stringify(trailStops));}catch(e){}
+  updateStopLine();
   const toast=document.getElementById('toast');document.getElementById('toastText').textContent=text;toast.classList.add('show');
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('show'),10000);
   if('Notification' in window&&Notification.permission==='granted')new Notification(TICKER+' · сигнал на покупку',{body:text,tag:'mtss-buy-'+key});
