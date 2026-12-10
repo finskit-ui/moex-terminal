@@ -149,6 +149,23 @@
   #live { display:flex; align-items:center; gap:6px; }
   .dot { width:8px; height:8px; border-radius:50%; background:#555; }
   .dot.on { background:var(--up); box-shadow:0 0 6px var(--up); }
+
+/* ---- вкладка «История сигналов» ---- */
+#histOverlay{position:fixed;inset:0;background:rgba(5,8,15,.85);z-index:1000;display:none;align-items:center;justify-content:center;padding:16px;}
+#histWin{background:#131722;border:1px solid #2a2e39;border-radius:12px;width:100%;max-width:1100px;height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5);}
+#histHead{display:flex;gap:8px;align-items:center;padding:12px 16px;border-bottom:1px solid #2a2e39;flex-wrap:wrap;}
+#histHead b{font-size:15px;color:#d1d4dc;margin-right:auto;}
+#histHead input,#histHead select{background:#0d1117;border:1px solid #2a2e39;color:#d1d4dc;border-radius:6px;padding:6px 8px;font-size:12px;}
+#histHead input{width:150px;}
+#histHead button{background:#1a2030;border:1px solid #2a2e39;color:#d1d4dc;border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;}
+#histHead button:hover{background:#242c40;}
+#histMeta{padding:8px 16px;color:#8a93a6;font-size:11px;border-bottom:1px solid #1c2230;}
+#histScroll{overflow:auto;flex:1;}
+#histTable{width:100%;border-collapse:collapse;font-size:12px;}
+#histTable th{position:sticky;top:0;background:#1a2030;text-align:left;padding:8px 10px;color:#8a93a6;font-weight:600;z-index:1;}
+#histTable td{padding:6px 10px;border-top:1px solid #1c2230;color:#d1d4dc;white-space:nowrap;}
+#histTable tr:hover td{background:#171d2b;}
+@media(max-width:700px){#histOverlay{padding:6px;}#histHead input{width:110px;}}
 </style>
 <base target="_blank">
 </head>
@@ -226,13 +243,28 @@
       <span id="scanStat"></span>
     </div>
     <div id="scanList"></div>
-    <div class="panel-title" style="margin:12px 0 2px">Журнал сигналов</div>
+    <div class="panel-title" style="margin:12px 0 2px;display:flex;align-items:center;justify-content:space-between;gap:8px;">Журнал сигналов
+      <button id="histBtn" type="button" style="background:#1a2030;border:1px solid #2a2e39;color:#d1d4dc;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;">История сигналов</button></div>
     <div id="sigLog"></div>
     <div class="stop-note">Стоп: минимум предыдущих 10 свечей минус 0,5 ATR. Сигнал рассчитывается по текущей свече и может измениться до её закрытия. Это технический ориентир, а не инвестиционная рекомендация.</div>
     <span id="signalUpdated"></span>
   </aside>
 </div>
 <div id="toast" role="status" aria-live="polite"><strong>Сигнал на покупку</strong><span id="toastText"></span></div>
+<div id="histOverlay">
+  <div id="histWin" role="dialog" aria-label="История сигналов">
+    <div id="histHead">
+      <b>История сигналов</b>
+      <input id="histTk" placeholder="Акция, напр. MTSS">
+      <select id="histType"><option value="">Все сигналы</option></select>
+      <button id="histCsv" type="button">Экспорт CSV</button>
+      <button id="histClear" type="button">Очистить</button>
+      <button id="histClose" type="button">✕ Закрыть</button>
+    </div>
+    <div id="histMeta"></div>
+    <div id="histScroll"><table id="histTable"></table></div>
+  </div>
+</div>
 <div id="jumpToast" role="status" aria-live="polite"><strong>Скачок цены</strong><span id="jumpToastText"></span></div>
 <footer>
   <div>Данные: Московская биржа (ISS API) · автообновление 60 с + кнопка «Обновить» (все ТФ) · Цвета: <span class="up">зелёный — рост</span>, <span class="dn">красный — падение</span></div>
@@ -366,6 +398,7 @@ function notifyBuy(tfKey,s){
   const key=tfKey+':'+s.time;if(lastAlertKey===key)return;lastAlertKey=key;
   if(navigator.vibrate)navigator.vibrate([200,100,200,100,500]);
   const text=`${TICKER} · ${tfKey}: вход около ${fmt.format(s.close)} ₽, ориентировочный стоп ${fmt.format(s.stop)} ₽ (риск ${s.risk.toFixed(2)}%).`;
+  logSignal(TICKER,'BUY',1,s.close);
   const toast=document.getElementById('toast');document.getElementById('toastText').textContent=text;toast.classList.add('show');
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('show'),10000);
   if('Notification' in window&&Notification.permission==='granted')new Notification(TICKER+' · сигнал на покупку',{body:text,tag:'mtss-buy-'+key});
@@ -525,11 +558,13 @@ function extChannel(rows,len,proj){
 }
 
 /* ---------- стрелки: BB + свечные паттерны + дивергенции ---------- */
-function logSignal(tk,type,dir,price){
+function logSignal(tk,type,dir,price,bt){
   const now=Date.now();
-  if(sigJournal.length&&now-sigJournal[0].t<5000&&sigJournal[0].tk===tk&&sigJournal[0].type===type&&Math.abs(sigJournal[0].price-price)<0.001)return;
-  sigJournal.unshift({t:now,tk:tk,type:type,dir:dir,price:price});
-  if(sigJournal.length>60)sigJournal.pop();
+  /* сигнал, привязанный к свече (bt), записывается один раз на свечу */
+  if(bt&&sigJournal.slice(0,300).some(function(sg){return sg.tk===tk&&sg.type===type&&sg.bt===bt;}))return;
+  if(!bt&&sigJournal.length&&now-sigJournal[0].t<5000&&sigJournal[0].tk===tk&&sigJournal[0].type===type&&Math.abs(sigJournal[0].price-price)<0.001)return;
+  sigJournal.unshift({t:now,tk:tk,type:type,dir:dir,price:price,bt:bt||0});
+  if(sigJournal.length>2000)sigJournal.pop();
   try{localStorage.setItem('sigJournal',JSON.stringify(sigJournal));}catch(e){}
   renderJournal();
 }
@@ -558,11 +593,11 @@ function updateMarkers(){
       if(bb.lower[i]===null||bb.lower[i-1]===null)continue;
       if(cl[i]<bb.lower[i]&&cl[i-1]>=bb.lower[i-1]){
         marks.push({time:rows[i][0],position:'belowBar',color:'#089981',shape:'arrowUp'});
-        if(i===cl.length-1)logSignal(TICKER,'BB',1,cl[i]);
+        if(i===cl.length-1)logSignal(TICKER,'BB',1,cl[i],rows[i][0]);
       }
       if(cl[i]>bb.upper[i]&&cl[i-1]<=bb.upper[i-1]){
         marks.push({time:rows[i][0],position:'aboveBar',color:'#f23645',shape:'arrowDown'});
-        if(i===cl.length-1)logSignal(TICKER,'BB',-1,cl[i]);
+        if(i===cl.length-1)logSignal(TICKER,'BB',-1,cl[i],rows[i][0]);
       }
     }
   }
@@ -606,6 +641,13 @@ function updateMarkers(){
     const macdDiv=md.line[a]!==null&&md.line[b]!==null&&rows[b][3]<rows[a][3]&&md.line[b]>md.line[a];
     if(rsiDiv||macdDiv)marks.push({time:rows[b][0],position:'belowBar',color:'#9b59b6',shape:'arrowUp',text:'DV'});
   }
+  /* все сигналы последней свечи — в историю (один раз на свечу) */
+  const lastBarT=rows[rows.length-1][0],lastBarC=rows[rows.length-1][4];
+  marks.forEach(function(mk){
+    if(mk.time===lastBarT&&mk.text){
+      logSignal(TICKER,mk.text,mk.position==='belowBar'?1:(mk.text==='D'?0:-1),lastBarC,lastBarT+mk.text.charCodeAt(0)/1000);
+    }
+  });
   if(bbMarkers)bbMarkers.setMarkers(marks);
   else if(LightweightCharts.createSeriesMarkers)bbMarkers=LightweightCharts.createSeriesMarkers(liveCandleSeries,marks);
   else if(liveCandleSeries.setMarkers)liveCandleSeries.setMarkers(marks);
@@ -723,6 +765,7 @@ function updateTakeLine(){
 
 /* ---------- трейлинг-стоп: автопересчёт при росте цены ---------- */
 function stopAlert(price,stop){
+  logSignal(TICKER,'СТОП',-1,price);
   chBeep(false);
   if(navigator.vibrate)navigator.vibrate([600,200,600,200,600]);
   const el=document.getElementById('jumpToast');
@@ -847,6 +890,7 @@ function beep(up){
   }catch(e){}
 }
 function jumpAlert(pct,from,to){
+  logSignal(TICKER,'СКАЧОК',pct>0?1:-1,to);
   beep(pct>0);
   if(navigator.vibrate)navigator.vibrate([350,120,350,120,350]);
   const el=document.getElementById('jumpToast');
@@ -1468,6 +1512,61 @@ function restoreUIState(){
     document.addEventListener('mouseup',up);
   });
 })();
+
+/* ---------- вкладка «История сигналов» ---------- */
+function renderHistory(){
+  const q=(document.getElementById('histTk').value||'').trim().toUpperCase();
+  const sel=document.getElementById('histType');
+  const cur=sel.value,types=[];
+  sigJournal.forEach(function(sg){if(types.indexOf(sg.type)<0)types.push(sg.type);});
+  sel.innerHTML='<option value="">Все сигналы</option>'+types.map(function(t){return '<option>'+t+'</option>';}).join('');
+  sel.value=types.indexOf(cur)>=0?cur:'';
+  const tp=sel.value;
+  const list=sigJournal.filter(function(sg){return (!q||sg.tk.toUpperCase().indexOf(q)>=0)&&(!tp||sg.type===tp);});
+  document.getElementById('histMeta').textContent='Всего записей: '+sigJournal.length+' · показано: '+list.length+' · хранятся до 2000 последних, сохраняются между сессиями';
+  const rows=list.map(function(sg){
+    const d=new Date(sg.t);
+    const dir=sg.dir>0?'<span style="color:#34d399">&#9650; вверх</span>':sg.dir<0?'<span style="color:#f87171">&#9660; вниз</span>':'—';
+    let res='—';
+    const lp=lastPrices[sg.tk]||(sg.tk===TICKER?lastTickPrice:null);
+    if(lp&&sg.price>0){
+      const r=(lp-sg.price)/sg.price*(sg.dir||1)*100;
+      res='<span style="color:'+(r>=0?'#34d399':'#f87171')+'">'+(r>=0?'+':'')+r.toFixed(2)+'%</span>';
+    }
+    return '<tr><td>'+d.toLocaleDateString('ru-RU')+'</td><td>'+d.toLocaleTimeString('ru-RU')+'</td>'
+      +'<td><b>'+sg.tk+'</b></td><td>'+sg.type+'</td><td>'+dir+'</td>'
+      +'<td>'+fmt.format(sg.price)+'</td><td>'+res+'</td></tr>';
+  }).join('');
+  document.getElementById('histTable').innerHTML=
+    '<thead><tr><th>Дата</th><th>Время (мск)</th><th>Акция</th><th>Сигнал</th><th>Направление</th><th>Цена, ₽</th><th>Результат сейчас</th></tr></thead><tbody>'
+    +(rows||'<tr><td colspan="7" style="text-align:center;color:#5b6472;padding:30px;">Сигналов пока нет</td></tr>')+'</tbody>';
+}
+function openHistory(){renderHistory();document.getElementById('histOverlay').style.display='flex';}
+function closeHistory(){document.getElementById('histOverlay').style.display='none';}
+document.getElementById('histBtn').addEventListener('click',openHistory);
+document.getElementById('histClose').addEventListener('click',closeHistory);
+document.getElementById('histOverlay').addEventListener('click',function(e){if(e.target.id==='histOverlay')closeHistory();});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')closeHistory();});
+document.getElementById('histTk').addEventListener('input',renderHistory);
+document.getElementById('histType').addEventListener('change',renderHistory);
+document.getElementById('histClear').addEventListener('click',function(){
+  if(!confirm('Удалить всю историю сигналов?'))return;
+  sigJournal.length=0;
+  try{localStorage.setItem('sigJournal','[]');}catch(e){}
+  renderHistory();renderJournal();
+});
+document.getElementById('histCsv').addEventListener('click',function(){
+  const lines=['Дата;Время;Акция;Сигнал;Направление;Цена'];
+  sigJournal.forEach(function(sg){
+    const d=new Date(sg.t);
+    lines.push([d.toLocaleDateString('ru-RU'),d.toLocaleTimeString('ru-RU'),sg.tk,sg.type,
+      sg.dir>0?'вверх':sg.dir<0?'вниз':'—',String(sg.price).replace('.',',')].join(';'));
+  });
+  const blob=new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download='moex-signals.csv';a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},3000);
+});
 
 /* ---------- автообновление цен позиций и пар (каждые 60 с) ---------- */
 async function refreshPairsPrices(){
