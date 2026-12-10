@@ -1667,6 +1667,8 @@ async function refreshPairsPrices(){
   positions.forEach(function(p){if(p.on)need[p.tk]=1;});
   pairs.forEach(function(p){if(p.on)need[p.tk]=1;});
   need[TICKER]=1;
+  /* акции из истории сигналов — чтобы «Результат сейчас» обновлялся */
+  sigJournal.slice(0,120).forEach(function(sg){need[sg.tk]=1;});
   const tks=Object.keys(need);
   if(!tks.length)return;
   /* ВАЖНО: обновляем каждую акцию принудительно, а не только неизвестные —
@@ -1677,7 +1679,12 @@ async function refreshPairsPrices(){
   updatePositions();
   updatePairs();
   renderJournal();
+  if(document.getElementById('histOverlay').style.display==='flex')renderHistory();
 }
+/* пока вкладка истории открыта — обновляем результаты каждые 30 с */
+setInterval(function(){
+  if(document.getElementById('histOverlay').style.display==='flex')renderHistory();
+},30000);
 
 /* ---------- инициализация ---------- */
 const notifyBtn=document.getElementById('notifyBtn');
