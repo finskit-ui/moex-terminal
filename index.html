@@ -206,6 +206,23 @@
 #histTable tr.histFilters th{top:29px;padding:3px 4px;}
 #histTable tr.histFilters input,#histTable tr.histFilters select{min-width:0;padding:3px 4px;font-size:10px;}
 @media(max-width:900px){#histScroll{overflow-x:auto;}#histWin{width:100%;}}
+
+/* окно бэктеста */
+#btOverlay{position:fixed;inset:0;background:rgba(5,8,15,.85);z-index:1000;display:none;align-items:center;justify-content:center;padding:14px;}
+#btWin{background:#131722;border:1px solid #2a2e39;border-radius:12px;width:100%;max-width:980px;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5);}
+#btBody{overflow:auto;padding:14px 16px;}
+.btRules{font-size:11px;color:#8a93a6;line-height:1.5;padding-bottom:10px;border-bottom:1px solid #1c2230;}
+.btSec{margin-top:14px;}
+.btSecTitle{font-size:14px;color:#d1d4dc;font-weight:700;margin-bottom:6px;}
+.btSecTitle span{color:#5b6472;font-weight:400;font-size:11px;}
+.btStat{width:100%;border-collapse:collapse;background:#0d1117;border:1px solid #1c2230;border-radius:8px;}
+.btStat td{padding:8px 10px;font-size:10px;color:#8a93a6;text-align:center;border-right:1px solid #1c2230;}
+.btStat td:last-child{border-right:none;}
+.btStat td b{font-size:14px;color:#d1d4dc;}
+.btTrades{width:100%;border-collapse:collapse;font-size:11px;margin-top:8px;}
+.btTrades th{background:#1a2030;color:#8a93a6;text-align:left;padding:6px 8px;font-size:10px;}
+.btTrades td{padding:5px 8px;border-top:1px solid #1c2230;color:#d1d4dc;white-space:nowrap;}
+.btFoot{margin-top:14px;font-size:10px;color:#5b6472;line-height:1.5;}
 </style>
 <base target="_blank">
 </head>
@@ -286,7 +303,7 @@
     <div id="scanList"></div>
     <div style="margin-top:10px;">
       <button id="btBtn" type="button" style="width:100%;background:#1a2030;border:1px solid #2962ff;color:#7dd3fc;border-radius:6px;padding:7px 10px;font-size:12px;cursor:pointer;">Бэктест стратегии (EMA+MACD+RSI+ADX, трейлинг)</button>
-      <div id="btOut" style="font-size:11px;color:#8a93a6;margin-top:6px;line-height:1.5;"></div>
+
     </div>
     <div class="panel-title" style="margin:12px 0 2px;display:flex;align-items:center;justify-content:space-between;gap:8px;">Журнал сигналов
       <button id="histBtn" type="button" style="background:#1a2030;border:1px solid #2a2e39;color:#d1d4dc;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;">История сигналов</button></div>
@@ -296,6 +313,15 @@
   </aside>
 </div>
 <div id="toast" role="status" aria-live="polite"><strong>Сигнал на покупку</strong><span id="toastText"></span></div>
+<div id="btOverlay">
+  <div id="btWin" role="dialog" aria-label="Бэктест стратегии">
+    <div id="histHead">
+      <b id="btTitle">Бэктест стратегии</b>
+      <button id="btClose" type="button">✕ Закрыть</button>
+    </div>
+    <div id="btBody"></div>
+  </div>
+</div>
 <div id="histOverlay">
   <div id="histWin" role="dialog" aria-label="История сигналов">
     <div id="histHead">
@@ -1641,7 +1667,7 @@ function backtestRows(rows,drows,useAdx){
             if(j-i>60){res=rows[j][4]-entry;xt=j;break;}
           }
           if(res===null){res=rows[n-1][4]-entry;xt=n-1;}
-          trades.push({r:res,entry:entry,R:res/risk});
+          trades.push({r:res,entry:entry,R:res/risk,et:rows[i+1][0],xt:rows[xt][0],exit:entry+res,bars:xt-i});
           i=xt+1;continue;
         }
       }
@@ -1655,28 +1681,51 @@ function backtestRows(rows,drows,useAdx){
   trades.forEach(function(t){eq*=1+t.r/t.entry;peak=Math.max(peak,eq);dd=Math.max(dd,(peak-eq)/peak*100);});
   const bh=(cl[n-1]/cl[60]-1)*100;
   return {n:trades.length,win:trades.length?wins.length/trades.length*100:0,
-    pf:gl?gp/gl:(gp?99:0),ret:eq-100,dd:dd,bh:bh,
+    pf:gl?gp/gl:(gp?99:0),ret:eq-100,dd:dd,bh:bh,trades:trades,
     avgR:trades.length?trades.reduce(function(a,t){return a+t.R;},0)/trades.length:0};
 }
 function runBacktest(){
-  const out=document.getElementById('btOut');
-  out.textContent='Считаю по '+TICKER+'…';
+  const body=document.getElementById('btBody');
+  body.innerHTML='<div style="padding:20px;color:#8a93a6">Считаю по '+TICKER+'…</div>';
+  document.getElementById('btOverlay').style.display='flex';
+  document.getElementById('btTitle').textContent='Бэктест стратегии · '+TICKER+(tickerNames[TICKER]?' — '+tickerNames[TICKER]:'');
   setTimeout(function(){
-    const parts=[];
+    let html='<div class="btRules">Правила: цена &gt; EMA20 &gt; EMA50, MACD &gt; 0, RSI 50–70'
+      +'; на 1д дополнительно ADX &gt; 20. Вход — открытие следующей свечи, стоп 2×ATR, '
+      +'выход — трейлинг 3×ATR от максимума 22 свечей, лимит 60 баров. Без комиссий.</div>';
     [['4h','4 часа'],['1d','1 день']].forEach(function(pair){
       const rows=RAW[pair[0]];
-      if(!rows||rows.length<90){parts.push('<b>'+pair[1]+'</b>: мало истории');return;}
+      if(!rows||rows.length<90){html+='<div class="btSec"><b>'+pair[1]+'</b>: мало истории</div>';return;}
       const r=backtestRows(rows,RAW['1d'],pair[0]==='1d');
-      if(!r){parts.push('<b>'+pair[1]+'</b>: мало истории');return;}
-      parts.push('<b>'+pair[1]+'</b> ('+rows.length+' свечей): сделок <b>'+r.n+'</b>, '
-        +'винрейт '+r.win.toFixed(0)+'%, PF '+r.pf.toFixed(2)+', средний R '+r.avgR.toFixed(2)+'<br>'
-        +'доход <span style="color:'+(r.ret>=0?'#34d399':'#f87171')+'">'+r.ret.toFixed(1)+'%</span>, '
-        +'просадка '+r.dd.toFixed(1)+'%, купи-и-держи '+r.bh.toFixed(1)+'%');
+      if(!r){html+='<div class="btSec"><b>'+pair[1]+'</b>: мало истории</div>';return;}
+      const col=function(v){return v>=0?'#34d399':'#f87171';};
+      html+='<div class="btSec"><div class="btSecTitle">'+pair[1]+' <span>('+rows.length+' свечей)</span></div>'
+        +'<table class="btStat"><tr>'
+        +'<td>Сделок<br><b>'+r.n+'</b></td>'
+        +'<td>Винрейт<br><b>'+r.win.toFixed(0)+'%</b></td>'
+        +'<td>Profit Factor<br><b>'+r.pf.toFixed(2)+'</b></td>'
+        +'<td>Средний R<br><b>'+r.avgR.toFixed(2)+'</b></td>'
+        +'<td>Доход<br><b style="color:'+col(r.ret)+'">'+(r.ret>=0?'+':'')+r.ret.toFixed(1)+'%</b></td>'
+        +'<td>Просадка<br><b style="color:#f2c14e">'+r.dd.toFixed(1)+'%</b></td>'
+        +'<td>Купи-и-держи<br><b style="color:'+col(r.bh)+'">'+r.bh.toFixed(1)+'%</b></td>'
+        +'</tr></table>';
+      if(r.trades.length){
+        html+='<table class="btTrades"><thead><tr><th>Вход (дата)</th><th>Цена входа</th><th>Выход (дата)</th><th>Цена выхода</th><th>Баров</th><th>Результат</th><th>R</th></tr></thead><tbody>'
+          +r.trades.map(function(t){
+            const pct=t.r/t.entry*100;
+            return '<tr><td>'+t2s(t.et)+'</td><td>'+fmt.format(t.entry)+'</td><td>'+t2s(t.xt)+'</td>'
+              +'<td>'+fmt.format(t.exit)+'</td><td>'+t.bars+'</td>'
+              +'<td style="color:'+col(pct)+';font-weight:600">'+(pct>=0?'+':'')+pct.toFixed(2)+'%</td>'
+              +'<td style="color:'+col(t.R)+'">'+t.R.toFixed(2)+'</td></tr>';
+          }).join('')+'</tbody></table>';
+      }else html+='<div style="color:#5b6472;font-size:11px;margin-top:6px;">Сделок не было — условия стратегии не выполнялись.</div>';
+      html+='</div>';
     });
-    out.innerHTML=parts.join('<br><br>')
-      +'<br><span style="color:#5b6472">Модель без комиссий, на загруженной истории. Выберите другую акцию и нажмите снова — так проверяются SBER, LKOH, GAZP.</span>';
+    html+='<div class="btFoot">Модель без комиссий и проскальзывания (вычтите ~0,1–0,2% на сделку), на загруженной истории. Малое число сделок — ориентир, а не статистика. Не инвестиционная рекомендация.</div>';
+    body.innerHTML=html;
   },50);
 }
+function closeBacktest(){document.getElementById('btOverlay').style.display='none';}
 document.getElementById('btBtn').addEventListener('click',runBacktest);
 
 /* ---------- вкладка «История сигналов» ---------- */
@@ -1739,7 +1788,9 @@ function closeHistory(){document.getElementById('histOverlay').style.display='no
 document.getElementById('histBtn').addEventListener('click',openHistory);
 document.getElementById('histClose').addEventListener('click',closeHistory);
 document.getElementById('histOverlay').addEventListener('click',function(e){if(e.target.id==='histOverlay')closeHistory();});
-document.addEventListener('keydown',function(e){if(e.key==='Escape')closeHistory();});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeHistory();closeBacktest();}});
+document.getElementById('btClose').addEventListener('click',closeBacktest);
+document.getElementById('btOverlay').addEventListener('click',function(e){if(e.target.id==='btOverlay')closeBacktest();});
 document.querySelectorAll('#histTable thead [data-f]').forEach(function(el){
   el.addEventListener('input',renderHistory);
   el.addEventListener('change',renderHistory);
