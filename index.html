@@ -252,21 +252,7 @@
 </header>
 <div id="legend">Наведите курсор на график…</div>
 <div id="workspace">
-  <aside id="indicatorPanel" aria-label="Значения индикаторов">
-    <div class="panel-head"><span class="panel-title">Индикаторы</span><span id="indTf">1h</span></div>
-    <div class="ind-block" id="indEma"></div>
-    <div class="ind-block" id="indBb"></div>
-    <div class="ind-block" id="indMacd"></div>
-    <div class="ind-block" id="indRsi"></div>
-    <div class="ind-block" id="indAdx"></div>
-    <div class="ind-block" id="indAtr"></div>
-    <div class="ind-block" id="indVol"></div>
-    <div class="ind-block" id="indStop">
-      <div class="ind-title">Стоп-лосс · трейлинг <button id="stopReset" title="Сбросить и пересчитать стоп" style="float:right;background:none;border:1px solid #2a2e39;color:#8a93a6;border-radius:4px;cursor:pointer;font-size:11px;padding:0 6px;">&#8635;</button></div>
-      <div class="ind-row"><span>Уровень</span><b id="stopVal" style="color:#f87171">—</b></div>
-      <div class="ind-row"><span>До стопа</span><b id="stopDist">—</b></div>
-      <div class="ind-note" style="font-size:10px;color:#5b6472;margin-top:4px;">При росте цены стоп подтягивается вверх (ATR 14 + минимумы) и никогда не опускается</div>
-    </div>
+  <aside id="indicatorPanel" aria-label="Акции и прогнозные цены">
     <div class="ind-block">
       <div class="ind-title">Акция + прогнозная цена</div>
       <div class="pairs-grid" id="pairsGrid"></div>
@@ -606,66 +592,7 @@ function build(tfKey,rows){
   fixPaneHeights(true);
   chart.subscribeCrosshairMove(p=>legend(p,d,rows));
   updateSignal(tfKey,d,rows,cs);
-  updateLeftPanel();
   return d;
-}
-
-/* ---------- левая панель: живые значения индикаторов ---------- */
-function updateLeftPanel(){
-  try{
-    const rows=RAW[tf];const n=rows.length;if(!n)return;
-    const cl=rows.map(r=>r[4]),close=cl[n-1],c=CFG[tf];
-    document.getElementById('indTf').textContent=tf;
-    const row=(k,v,cls)=>'<div class="ind-row"><span>'+k+'</span><b class="'+(cls||'')+'">'+(v===null||v===undefined?'—':fmt.format(v))+'</b></div>';
-    /* EMA */
-    const emas=c.emas.map(p=>ema(cl,p));
-    document.getElementById('indEma').innerHTML='<div class="ind-title">EMA</div>'+c.emas.map(function(p,i){
-      const v=emas[i][n-1];if(v===null)return'';
-      return row('EMA '+p,v,close>=v?'up':'dn');
-    }).join('');
-    /* Боллинджер */
-    if(c.bb){
-      const bb=bollinger(cl,c.bb[0],c.bb[1]);
-      const bu=bb.upper[n-1],bm=bb.basis[n-1],bl=bb.lower[n-1];
-      const pos=(bu>bl)?Math.max(0,Math.min(100,(close-bl)/(bu-bl)*100)):50;
-      document.getElementById('indBb').innerHTML='<div class="ind-title">Bollinger '+c.bb[0]+'/'+c.bb[1]+'</div>'
-        +row('Верх',bu)+row('Средняя',bm)+row('Низ',bl)
-        +'<div class="ind-pos"><i style="left:'+pos.toFixed(1)+'%"></i></div>'
-        +'<div class="ind-scale"><span>низ</span><span>позиция цены</span><span>верх</span></div>';
-    } else document.getElementById('indBb').innerHTML='';
-    /* MACD */
-    const m=macdC(cl,c.macd[0],c.macd[1],c.macd[2]);
-    const ml=m.line[n-1],ms=m.signal[n-1],mh=m.hist[n-1];
-    document.getElementById('indMacd').innerHTML='<div class="ind-title">MACD '+c.macd.join('/')+'</div>'
-      +row('Линия',ml)+row('Сигнал',ms)
-      +row('Гистограмма',mh,(mh===null?'':(mh>=0?'up':'dn')));
-    /* RSI */
-    const rv=rsi(cl,c.rsi)[n-1];
-    document.getElementById('indRsi').innerHTML='<div class="ind-title">RSI '+c.rsi+'</div>'
-      +row('Значение',rv,(rv===null?'':(rv>=70?'dn':(rv<=30?'up':''))))
-      +'<div class="ind-pos"><i style="left:'+(rv===null?50:Math.max(0,Math.min(100,rv))).toFixed(1)+'%"></i></div>'
-      +'<div class="ind-scale"><span>30 перепродан</span><span>70 перекуплен</span></div>';
-    /* ATR */
-    const av=atr(rows,14)[n-1];
-    document.getElementById('indAtr').innerHTML='<div class="ind-title">Волатильность</div>'
-      +row('ATR 14',av)+row('Цена',close);
-    /* ADX 14 */
-    const adxV=d.adxD.adx[n-1],pdiV=d.adxD.pdi[n-1],mdiV=d.adxD.mdi[n-1];
-    document.getElementById('indAdx').innerHTML='<div class="ind-title">ADX 14 (сила тренда)</div>'
-      +row('ADX',adxV===null?null:adxV.toFixed(1),(adxV===null?'':(adxV>20?'up':'dn')))
-      +row('+DI',pdiV===null?null:pdiV.toFixed(1),'up')
-      +row('-DI',mdiV===null?null:mdiV.toFixed(1),'dn')
-      +'<div style="font-size:10px;color:'+(adxV>20?'#34d399':'#f2c14e')+';margin-top:4px;">'
-      +(adxV===null?'мало данных':adxV>20?'Тренд есть: ADX > 20':'Флет: ADX ≤ 20 — сигналы пропускать')+'</div>';
-    /* Объём */
-    const vv=sma(rows.map(r=>r[5]),20)[n-1],cv=rows[n-1][5];
-    const vr=(vv>0)?cv/vv*100:null;
-    document.getElementById('indVol').innerHTML='<div class="ind-title">Объём</div>'
-      +row('Сейчас',cv)+row('Средний 20',vv)
-      +row('% от среднего',vr===null?null:Math.round(vr),(vr===null?'':(vr>=100?'up':'dn')))
-      +'<div class="ind-pos"><i style="left:'+(vr===null?0:Math.max(0,Math.min(100,vr))).toFixed(1)+'%"></i></div>'
-      +'<div class="ind-scale"><span>0</span><span>100%</span><span>200%+</span></div>';
-  }catch(e){}
 }
 
 /* трендовый канал-конверт: наклон регрессии, границы касаются
@@ -940,12 +867,6 @@ function updateStopLine(last){
   /* звук/вибрация/уведомление при касании стопа (один раз на уровень) */
   if(c<=stop&&stopAlerted[key]!==stop){stopAlerted[key]=stop;stopAlert(c,stop);}
 }
-document.getElementById('stopReset').addEventListener('click',function(){
-  delete trailStops[TICKER];delete stopAlerted[TICKER];
-  try{localStorage.setItem('trailStops',JSON.stringify(trailStops));}catch(e){}
-  updateStopLine();
-});
-
 /* ---------- трендовый канал: построение/пересчёт ---------- */
 function updateChannel(){
   if(!chart)return;
@@ -1139,7 +1060,6 @@ async function tick(){
         if(cur)liveCandleSeries.update({time:cur[0],open:cur[1],high:cur[2],low:cur[3],close:cur[4]});
       }
     }
-    updateLeftPanel();
     updateChannel();
     updateMarkers();
     fixPaneHeights(false);
