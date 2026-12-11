@@ -382,7 +382,7 @@
     <div id="histHead">
       <b>История сигналов</b>
       <button id="histReset" type="button">Сбросить фильтры</button>
-      <button id="histCsv" type="button">Экспорт CSV</button>
+      <button id="histCsv" type="button" title="Выгрузить форматированную таблицу Excel с текущими ценами и цветовыми результатами">Экспорт Excel</button>
       <button id="histClear" type="button">Очистить</button>
       <button id="histClose" type="button">✕ Закрыть</button>
     </div>
@@ -2294,19 +2294,144 @@ document.getElementById('histClear').addEventListener('click',function(){
   try{localStorage.setItem('sigJournal','[]');localStorage.setItem('historyClearedAt',String(historyClearedAt));}catch(e){}
   renderHistory();renderJournal();
 });
-document.getElementById('histCsv').addEventListener('click',function(){
-  const DESCR_CSV={'BUY':'Тренд+трейлинг 2.0: EMA+MACD+RSI (+ADX на 1д)','S2':'Стратегия-2 (альтернативная, 1д): BB+наклон+расширение+RSI 50–80; стоп=средняя BB; TP=2R','BB':'Выход за полосу Боллинджера','КАН':'Пробитие границы канала','SCR':'Скринер: все условия покупки','ОВ':'Перепроданность RSI<30','СКАЧОК':'Резкий скачок цены','СТОП':'Срабатывание трейлинг-стопа','H':'Молот','IH':'Перевёрнутый молот','E':'Поглощение','D':'Доджи (стрелка — к предыдущему закрытию)','DV':'Дивергенция RSI/MACD'};
-  const NAMES_CSV={'MTSS':'МТС','SBER':'Сбербанк','LKOH':'Лукойл','GAZP':'Газпром','YDEX':'Яндекс','DOMRF':'ДОМ.РФ','BANEP':'Башнефть (прив.)','LSRG':'Группа ЛСР','KLSB':'Калужская сбытовая компания'};
-  const lines=['Дата;Время;Акция;Компания;Сигнал;Таймфрейм;Расшифровка;Направление;Цена входа;Стоп-лосс;Тейк-профит'];
-  sigJournal.forEach(function(sg){
-    const d=new Date(sg.t);
-    lines.push([d.toLocaleDateString('ru-RU'),d.toLocaleTimeString('ru-RU'),sg.tk,tickerNames[sg.tk]||NAMES_CSV[sg.tk]||'',sg.type==='S2'?'СТРАТЕГИЯ-2':sg.type,{'1h':'1 час','4h':'4 часа','1d':'1 день','ov4':'4 часа'}[sg.tf]||'',DESCR_CSV[sg.type]||sg.type,
-      sg.dir>0?'вверх':sg.dir<0?'вниз':'—',String(sg.price).replace('.',','),Number.isFinite(sg.stop)?String(sg.stop).replace('.',','):'',Number.isFinite(sg.tp)?String(sg.tp).replace('.',','):''].join(';'));
+/* ---------- форматированный экспорт истории в настоящий Excel .xlsx ----------
+   Файл формируется локально в браузере: отдельные ячейки, формулы, фильтры,
+   закрепление, цвета роста/снижения и лист источников. Внешние библиотеки не нужны. */
+function xlsxEsc(v){return String(v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');}
+function xlsxCol(n){let s='';while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26);}return s;}
+let xlsxCrcTable=null;
+function xlsxCrc32(data){
+  if(!xlsxCrcTable){xlsxCrcTable=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?0xedb88320^(c>>>1):c>>>1;xlsxCrcTable[n]=c>>>0;}}
+  let c=0xffffffff;for(let i=0;i<data.length;i++)c=xlsxCrcTable[(c^data[i])&255]^(c>>>8);return (c^0xffffffff)>>>0;
+}
+function xlsxConcat(parts){let n=0;parts.forEach(function(p){n+=p.length;});const out=new Uint8Array(n);let at=0;parts.forEach(function(p){out.set(p,at);at+=p.length;});return out;}
+/* ZIP без сжатия — допустимый формат контейнера XLSX, работает даже без CDN. */
+function xlsxZip(files){
+  const enc=new TextEncoder(),chunks=[],central=[];let offset=0;
+  const now=new Date(),dosTime=(now.getHours()<<11)|(now.getMinutes()<<5)|Math.floor(now.getSeconds()/2);
+  const dosDate=((Math.max(1980,now.getFullYear())-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate();
+  files.forEach(function(f){
+    const name=enc.encode(f.name),data=typeof f.data==='string'?enc.encode(f.data):f.data,crc=xlsxCrc32(data);
+    const h=new Uint8Array(30),hd=new DataView(h.buffer);
+    hd.setUint32(0,0x04034b50,true);hd.setUint16(4,20,true);hd.setUint16(6,0x0800,true);hd.setUint16(8,0,true);
+    hd.setUint16(10,dosTime,true);hd.setUint16(12,dosDate,true);hd.setUint32(14,crc,true);hd.setUint32(18,data.length,true);
+    hd.setUint32(22,data.length,true);hd.setUint16(26,name.length,true);hd.setUint16(28,0,true);
+    chunks.push(h,name,data);
+    const c=new Uint8Array(46),cd=new DataView(c.buffer);
+    cd.setUint32(0,0x02014b50,true);cd.setUint16(4,20,true);cd.setUint16(6,20,true);cd.setUint16(8,0x0800,true);cd.setUint16(10,0,true);
+    cd.setUint16(12,dosTime,true);cd.setUint16(14,dosDate,true);cd.setUint32(16,crc,true);cd.setUint32(20,data.length,true);
+    cd.setUint32(24,data.length,true);cd.setUint16(28,name.length,true);cd.setUint16(30,0,true);cd.setUint16(32,0,true);
+    cd.setUint16(34,0,true);cd.setUint16(36,0,true);cd.setUint32(38,0,true);cd.setUint32(42,offset,true);
+    central.push(c,name);offset+=h.length+name.length+data.length;
   });
-  const blob=new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(blob);a.download='moex-signals.csv';a.click();
-  setTimeout(function(){URL.revokeObjectURL(a.href);},3000);
+  const centralData=xlsxConcat(central),end=new Uint8Array(22),ed=new DataView(end.buffer);
+  ed.setUint32(0,0x06054b50,true);ed.setUint16(4,0,true);ed.setUint16(6,0,true);ed.setUint16(8,files.length,true);ed.setUint16(10,files.length,true);
+  ed.setUint32(12,centralData.length,true);ed.setUint32(16,offset,true);ed.setUint16(20,0,true);
+  return xlsxConcat(chunks.concat([centralData,end]));
+}
+function xlsxStyles(){
+  const fonts=[
+    '<font><sz val="11"/><color rgb="FF1F2937"/><name val="Calibri"/></font>',
+    '<font><b/><sz val="18"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>',
+    '<font><sz val="11"/><color rgb="FF475569"/><name val="Calibri"/></font>',
+    '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>',
+    '<font><b/><sz val="11"/><color rgb="FF166534"/><name val="Calibri"/></font>',
+    '<font><b/><sz val="11"/><color rgb="FF991B1B"/><name val="Calibri"/></font>',
+    '<font><b/><sz val="11"/><color rgb="FF0E7490"/><name val="Calibri"/></font>',
+    '<font><b/><sz val="11"/><color rgb="FF92400E"/><name val="Calibri"/></font>',
+    '<font><b/><sz val="11"/><color rgb="FF6D28D9"/><name val="Calibri"/></font>'
+  ];
+  const fills=['none','gray125'].map(function(p){return '<fill><patternFill patternType="'+p+'"/></fill>';}).concat(
+    ['FF0F172A','FF1E293B','FFF8FAFC','FFDCFCE7','FFFEE2E2','FFCFFAFE','FFFEF3C7','FFF1F5F9','FFEFF6FF'].map(function(c){return '<fill><patternFill patternType="solid"><fgColor rgb="'+c+'"/><bgColor indexed="64"/></patternFill></fill>';})
+  );
+  const borders=['<border><left/><right/><top/><bottom/><diagonal/></border>','<border><left/><right/><top/><bottom style="thin"><color rgb="FFE2E8F0"/></bottom><diagonal/></border>'];
+  const xfs=[],keys={};
+  function style(font,fill,numFmt,align,border){
+    border=border===undefined?1:border;const key=[font,fill,numFmt,align||'',border].join('|');if(keys[key]!==undefined)return keys[key];
+    const id=xfs.length;keys[key]=id;
+    let a='';if(align)a='<alignment horizontal="'+(align==='wrap'?'left':align)+'" vertical="center"'+(align==='wrap'?' wrapText="1"':'')+'/>';
+    xfs.push('<xf numFmtId="'+numFmt+'" fontId="'+font+'" fillId="'+fill+'" borderId="'+border+'" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"'+(numFmt?' applyNumberFormat="1"':'')+'>'+a+'</xf>');
+    return id;
+  }
+  function xml(){return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    +'<numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00&quot; ₽&quot;"/><numFmt numFmtId="165" formatCode="0.00%"/></numFmts>'
+    +'<fonts count="'+fonts.length+'">'+fonts.join('')+'</fonts><fills count="'+fills.length+'">'+fills.join('')+'</fills><borders count="2">'+borders.join('')+'</borders>'
+    +'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="'+xfs.length+'">'+xfs.join('')+'</cellXfs>'
+    +'<cellStyles count="1"><cellStyle name="Обычный" xfId="0" builtinId="0"/></cellStyles><dxfs count="0"/><tableStyles count="0" defaultTableStyle="TableStyleMedium2"/></styleSheet>';}
+  return{style:style,xml:xml};
+}
+function xlsxCell(ref,value,style){
+  if(value===null||value===undefined||value==='')return '<c r="'+ref+'" s="'+style+'"/>';
+  if(typeof value==='number'&&Number.isFinite(value))return '<c r="'+ref+'" s="'+style+'"><v>'+value+'</v></c>';
+  return '<c r="'+ref+'" s="'+style+'" t="inlineStr"><is><t>'+xlsxEsc(value)+'</t></is></c>';
+}
+function xlsxFormula(ref,formula,cached,style){return '<c r="'+ref+'" s="'+style+'"><f>'+xlsxEsc(formula)+'</f><v>'+cached+'</v></c>';}
+function exportSignalsXlsx(){
+  if(!sigJournal.length)throw new Error('история сигналов пуста');
+  const DESCR={'BUY':'Тренд+трейлинг 2.0: EMA+MACD+RSI (+ADX на 1д)','S2':'Стратегия-2 (альтернативная, 1д): BB+наклон+расширение+RSI 50–80; стоп=средняя BB; TP=2R','BB':'Выход за полосу Боллинджера','КАН':'Пробитие границы канала','SCR':'Скринер: все условия покупки по Стратегии-1','ОВ':'Перепроданность RSI<30','СКАЧОК':'Резкий скачок цены','СТОП':'Срабатывание трейлинг-стопа','H':'Молот','IH':'Перевёрнутый молот','E':'Поглощение','D':'Доджи (стрелка — к предыдущему закрытию)','DV':'Дивергенция RSI/MACD'};
+  const NAMES={'MTSS':'МТС','SBER':'Сбербанк','LKOH':'Лукойл','GAZP':'Газпром','YDEX':'Яндекс','DOMRF':'ДОМ.РФ','BANEP':'Башнефть (прив.)','LSRG':'Группа ЛСР','KLSB':'Калужская сбытовая компания','ROSN':'Роснефть','TATN':'Татнефть','NVTK':'Новатэк','GMKN':'Норникель','PLZL':'Полюс'};
+  const TFN={'1h':'1 час','4h':'4 часа','1d':'1 день','ov4':'4 часа · перепроданность'};
+  const headers=['Дата','Время (мск)','Акция','Компания','Сигнал','Стратегия','Таймфрейм','Расшифровка','Направление','Цена входа','Текущая цена','Изменение цены','Изменение цены, %','Результат сигнала, %','Стоп-лосс','Тейк-профит'];
+  const widths=[12,12,12,25,18,18,20,66,15,16,16,17,19,21,16,16],st=xlsxStyles(),S=st.style;
+  const title=S(1,2,0,'left',0),subtitle=S(2,0,0,'left',0),head=S(3,3,0,'center');
+  const text=function(stripe){return S(0,stripe?4:0,0,'left');},center=function(stripe){return S(0,stripe?4:0,0,'center');},wrap=function(stripe){return S(0,stripe?4:0,0,'wrap');};
+  const price=function(kind){return S(kind===1?4:kind===-1?5:0,kind===1?5:kind===-1?6:10,164,'right');};
+  const pct=function(kind){return S(kind===1?4:kind===-1?5:0,kind===1?5:kind===-1?6:0,165,'right');};
+  const stopStyle=S(5,6,164,'right'),tpStyle=S(4,5,164,'right'),dirUp=S(4,5,0,'center'),dirDn=S(5,6,0,'center');
+  const sigS1=S(7,8,0,'center'),sigS2=S(6,7,0,'center'),sigOther=S(0,9,0,'center');
+  const rows=['<row r="1" ht="32" customHeight="1">'+xlsxCell('A1','MOEX · История сигналов',title)+'</row>',
+    '<row r="2" ht="23" customHeight="1">'+xlsxCell('A2','Сформировано: '+new Date().toLocaleString('ru-RU')+' · Записей: '+sigJournal.length+' · Зелёный — цена выросла, красный — цена снизилась',subtitle)+'</row>',
+    '<row r="3" ht="8" customHeight="1"></row>',
+    '<row r="4" ht="34" customHeight="1">'+headers.map(function(h,i){return xlsxCell(xlsxCol(i+1)+'4',h,head);}).join('')+'</row>'];
+  const records=sigJournal.slice().sort(function(a,b){return b.t-a.t;});
+  records.forEach(function(sg,index){
+    const rn=index+5,d=new Date(sg.t),stripe=index%2===1,entry=+sg.price;
+    const lp=lastPrices[sg.tk]||(sg.tk===TICKER?lastTickPrice:null),hasPrice=Number.isFinite(lp)&&lp>0&&Number.isFinite(entry)&&entry>0;
+    const raw=hasPrice?lp-entry:null,rawPct=hasPrice?raw/entry:null,sigPct=hasPrice?rawPct*(sg.dir<0?-1:1):null;
+    const move=hasPrice?(lp>entry?1:lp<entry?-1:0):0,result=hasPrice?(sigPct>0?1:sigPct<0?-1:0):0;
+    const strategy=sg.type==='S2'?'Стратегия-2':(sg.type==='BUY'||sg.type==='SCR')?'Стратегия-1':'Индикатор / событие';
+    const sigStyle=sg.type==='S2'?sigS2:(strategy==='Стратегия-1'?sigS1:sigOther),dirStyle=sg.dir>0?dirUp:sg.dir<0?dirDn:center(stripe);
+    const vals=[d.toLocaleDateString('ru-RU'),d.toLocaleTimeString('ru-RU'),sg.tk,tickerNames[sg.tk]||NAMES[sg.tk]||'',sg.type==='S2'?'СТРАТЕГИЯ-2':sg.type,strategy,TFN[sg.tf]||sg.tf||'—',DESCR[sg.type]||sg.type,sg.dir>0?'вверх':sg.dir<0?'вниз':'нейтрально'];
+    let cells='';
+    vals.forEach(function(v,i){const ref=xlsxCol(i+1)+rn,style=i===7?wrap(stripe):i===8?dirStyle:(i===4||i===5)?sigStyle:(i===0||i===1||i===2||i===6)?center(stripe):text(stripe);cells+=xlsxCell(ref,v,style);});
+    cells+=xlsxCell('J'+rn,Number.isFinite(entry)?entry:null,price(0));
+    cells+=xlsxCell('K'+rn,hasPrice?lp:null,price(move));
+    cells+=hasPrice?xlsxFormula('L'+rn,'K'+rn+'-J'+rn,raw,price(move)):xlsxCell('L'+rn,null,price(0));
+    cells+=hasPrice?xlsxFormula('M'+rn,'IFERROR((K'+rn+'-J'+rn+')/J'+rn+',"")',rawPct,pct(move)):xlsxCell('M'+rn,null,pct(0));
+    cells+=hasPrice?xlsxFormula('N'+rn,'IFERROR(L'+rn+'/J'+rn+'*'+(sg.dir<0?-1:1)+',"")',sigPct,pct(result)):xlsxCell('N'+rn,null,pct(0));
+    cells+=xlsxCell('O'+rn,Number.isFinite(sg.stop)?sg.stop:null,stopStyle);
+    cells+=xlsxCell('P'+rn,Number.isFinite(sg.tp)?sg.tp:null,tpStyle);
+    rows.push('<row r="'+rn+'" ht="32" customHeight="1">'+cells+'</row>');
+  });
+  const last=records.length+4,cols=widths.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>';}).join('');
+  const sheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    +'<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:P'+last+'"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane xSplit="3" ySplit="4" topLeftCell="D5" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>'
+    +'<sheetFormatPr defaultRowHeight="18"/><cols>'+cols+'</cols><sheetData>'+rows.join('')+'</sheetData><autoFilter ref="A4:P'+last+'"/>'
+    +'<mergeCells count="2"><mergeCell ref="A1:P1"/><mergeCell ref="A2:P2"/></mergeCells><pageMargins left="0.25" right="0.25" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
+  const srcRows=['<row r="1" ht="30" customHeight="1">'+xlsxCell('A1','Источники данных',title)+'</row>',
+    '<row r="2" ht="28" customHeight="1">'+['Источник','URL','Назначение'].map(function(v,i){return xlsxCell(xlsxCol(i+1)+'2',v,head);}).join('')+'</row>',
+    '<row r="3">'+xlsxCell('A3','MOEX ISS · свечи',text(0))+xlsxCell('B3','https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities/{TICKER}/candles.json',wrap(0))+xlsxCell('C3','Исторические свечи и восстановление сигналов',wrap(0))+'</row>',
+    '<row r="4">'+xlsxCell('A4','MOEX ISS · рыночные данные',text(1))+xlsxCell('B4','https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities.json',wrap(1))+xlsxCell('C4','Текущие цены для расчёта изменения и результата',wrap(1))+'</row>'];
+  const sources='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:C4"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="20"/><cols><col min="1" max="1" width="30" customWidth="1"/><col min="2" max="2" width="100" customWidth="1"/><col min="3" max="3" width="60" customWidth="1"/></cols><sheetData>'+srcRows.join('')+'</sheetData><mergeCells count="1"><mergeCell ref="A1:C1"/></mergeCells></worksheet>';
+  const files=[
+    {name:'[Content_Types].xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'},
+    {name:'_rels/.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+    {name:'xl/workbook.xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><workbookPr/><bookViews><workbookView activeTab="0"/></bookViews><sheets><sheet name="История сигналов" sheetId="1" r:id="rId1"/><sheet name="Источники" sheetId="2" r:id="rId2"/></sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>'},
+    {name:'xl/_rels/workbook.xml.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'},
+    {name:'xl/styles.xml',data:st.xml()},{name:'xl/worksheets/sheet1.xml',data:sheet},{name:'xl/worksheets/sheet2.xml',data:sources}
+  ];
+  const bytes=xlsxZip(files),blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const d=new Date(),stamp=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'-'+String(d.getHours()).padStart(2,'0')+'-'+String(d.getMinutes()).padStart(2,'0');
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='moex-signals-'+stamp+'.xlsx';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href);},5000);
+}
+document.getElementById('histCsv').addEventListener('click',async function(){
+  const btn=this;if(!sigJournal.length){alert('История сигналов пуста — экспортировать нечего.');return;}
+  const old=btn.textContent;btn.disabled=true;btn.textContent='Обновление цен…';
+  try{
+    const need={};sigJournal.forEach(function(sg){need[sg.tk]=1;});await refreshHistoryPrices(need);
+    exportSignalsXlsx();renderHistory();
+  }catch(e){console.error('XLSX export:',e);alert('Не удалось сформировать Excel: '+e.message);}
+  finally{btn.disabled=false;btn.textContent=old;}
 });
 
 /* ---------- автообновление цен позиций, пар и всей истории (каждые 60 с) ---------- */
