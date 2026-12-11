@@ -326,7 +326,7 @@
           <th><input data-f="time" placeholder="чч:мм"></th>
           <th><input data-f="tk" placeholder="MTSS"></th>
           <th><input data-f="comp" placeholder="название"></th>
-          <th><select data-f="type"><option value="">Все</option><option value="BUY">BUY ▲</option><option value="BB">BB ▲/▼</option><option value="КАН">КАН ▲/▼</option><option value="SCR">SCR ▲</option><option value="ОВ">ОВ ▲</option><option value="СКАЧОК">СКАЧОК ▲/▼</option><option value="СТОП">СТОП ▼</option><option value="H">H ▲</option><option value="IH">IH ▼</option><option value="E">E ▲/▼</option><option value="D">D ▲/▼</option><option value="DV">DV ▲/▼</option></select></th>
+          <th><select data-f="type"><option value="">Все</option><option value="BUY">BUY</option><option value="BB">BB</option><option value="КАН">КАН</option><option value="SCR">SCR</option><option value="ОВ">ОВ</option><option value="СКАЧОК">СКАЧОК</option><option value="СТОП">СТОП</option><option value="H">H</option><option value="IH">IH</option><option value="E">E</option><option value="D">D</option><option value="DV">DV</option></select></th>
           <th><input data-f="abbr" placeholder="обозначение"></th>
           <th><select data-f="tf"><option value="">Все</option><option value="1h">1 час</option><option value="4h">4 часа</option><option value="1d">1 день</option><option value="ov4">Перепрод. (4ч)</option></select></th>
           <th><input data-f="descr" placeholder="текст"></th>
@@ -1848,7 +1848,7 @@ function renderHistory(){
     }
     return '<tr'+(isBuy?' class="hist-buy"':'')+'><td>'+d.toLocaleDateString('ru-RU')+'</td><td>'+d.toLocaleTimeString('ru-RU')+'</td>'
       +'<td><b>'+sg.tk+'</b></td><td class="sigComp">'+comp+'</td>'
-      +'<td>'+(isBuy?'<span class="sigBuy">BUY</span>':sg.type)+(arrow?' '+arrow:'')+'</td>'
+      +'<td>'+(isBuy?'<span class="sigBuy">BUY</span>':sg.type)+'</td>'
       +'<td class="sigAbbr">'+(ABBR[sg.type]||sg.type)+'</td>'
       +'<td class="sigTf">'+(TFN[sg.tf]||'—')+'</td>'
       +'<td class="sigDesc">'+(DESCR[sg.type]||sg.type)+'</td><td>'+dir+'</td>'
