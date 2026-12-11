@@ -1661,7 +1661,12 @@ function renderScanResults(found){
 }
 function openScanner(){
   document.getElementById('scanOverlay').style.display='flex';
-  scanStocks();
+  /* Окно только открывается. Сканирование запускается кнопкой «Сканировать». */
+  const stat=document.getElementById('scanStat');
+  if(!scanning&&!stat.textContent){
+    stat.textContent='Выберите таймфрейм и нажмите «Сканировать»';
+    document.getElementById('scanList').innerHTML='';
+  }
 }
 function closeScanner(){document.getElementById('scanOverlay').style.display='none';}
 document.getElementById('scanOpenBtn').addEventListener('click',openScanner);
@@ -2332,7 +2337,6 @@ function openHistory(){
   backfillAllForTicker(TICKER,RAW);
   renderHistory();document.getElementById('histOverlay').style.display='flex';
   refreshPairsPrices();setTimeout(restoreMissingStrategy1Levels,0);
-  if(!window._historyScanRequested){window._historyScanRequested=true;setTimeout(scanStocks,0);}
 }
 function closeHistory(){document.getElementById('histOverlay').style.display='none';}
 document.getElementById('histBtn').addEventListener('click',openHistory);
@@ -2605,11 +2609,12 @@ document.getElementById('jumpPct').addEventListener('input',saveUIState);
 if(savedTicker&&savedTicker!==TICKER)setTimeout(()=>loadTicker(savedTicker),800);
 document.getElementById('scanBtn').addEventListener('click',scanStocks);
 document.querySelectorAll('#scanTfGroup button').forEach(b=>b.addEventListener('click',()=>{
+  if(scanning)return;
   document.querySelectorAll('#scanTfGroup button').forEach(x=>x.classList.remove('active'));
-  b.classList.add('active');scanTf=b.dataset.stf;scanStocks();
+  b.classList.add('active');scanTf=b.dataset.stf;
+  document.getElementById('scanStat').textContent='Таймфрейм выбран. Нажмите «Сканировать»';
+  document.getElementById('scanList').innerHTML='';
 }));
-setTimeout(scanStocks,20000);
-setInterval(scanStocks,600000);
 document.getElementById('refreshBtn').addEventListener('click',refresh);
 window._refreshScheduled=true;
 setInterval(refresh,60000);
