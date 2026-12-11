@@ -108,8 +108,8 @@
   #signalPanel *,#scanList,.scan-item { min-width:0; }
   .scan-item i { max-width:100%; overflow-wrap:anywhere; }
   .strategy-buttons { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; margin-top:10px; }
-  #btBtn,#histBtn { display:block; width:100%; min-height:34px; padding:7px 10px; background:#1a2030; border:1px solid #2962ff; color:#7dd3fc; border-radius:6px; font:600 12px/1.4 inherit; cursor:pointer; text-align:center; }
-  #btBtn:hover,#histBtn:hover { background:#242c40; color:#bae6fd; }
+  #scanOpenBtn,#btBtn,#histBtn { display:block; width:100%; min-height:34px; padding:7px 10px; background:#1a2030; border:1px solid #2962ff; color:#7dd3fc; border-radius:6px; font:600 12px/1.4 inherit; cursor:pointer; text-align:center; }
+  #scanOpenBtn:hover,#btBtn:hover,#histBtn:hover { background:#242c40; color:#bae6fd; }
   .panel-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }
   .panel-title { font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:#9aa4b8; }
   #signalTf { font-size:11px; color:#22d3ee; font-variant-numeric:tabular-nums; }
@@ -160,12 +160,12 @@
 /* ---- вкладка «История сигналов» ---- */
 #histOverlay{position:fixed;inset:0;background:rgba(5,8,15,.85);z-index:1000;display:none;align-items:center;justify-content:center;padding:16px;}
 #histWin{background:#131722;border:1px solid #2a2e39;border-radius:12px;width:100%;max-width:1100px;height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5);}
-#histHead{display:flex;gap:8px;align-items:center;padding:12px 16px;border-bottom:1px solid #2a2e39;flex-wrap:wrap;}
-#histHead b{font-size:15px;color:#d1d4dc;margin-right:auto;}
+#histHead,#scanHead{display:flex;gap:8px;align-items:center;padding:12px 16px;border-bottom:1px solid #2a2e39;flex-wrap:wrap;}
+#histHead b,#scanHead b{font-size:15px;color:#d1d4dc;margin-right:auto;}
 #histHead input,#histHead select{background:#0d1117;border:1px solid #2a2e39;color:#d1d4dc;border-radius:6px;padding:6px 8px;font-size:12px;}
 #histHead input{width:150px;}
-#histHead button{background:#1a2030;border:1px solid #2a2e39;color:#d1d4dc;border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;}
-#histHead button:hover{background:#242c40;}
+#histHead button,#scanHead button{background:#1a2030;border:1px solid #2a2e39;color:#d1d4dc;border-radius:6px;padding:6px 12px;font-size:12px;cursor:pointer;}
+#histHead button:hover,#scanHead button:hover{background:#242c40;}
 #histMeta{padding:8px 16px;color:#8a93a6;font-size:11px;border-bottom:1px solid #1c2230;}
 #histScroll{overflow:auto;flex:1;}
 #histTable{width:100%;border-collapse:collapse;font-size:12px;}
@@ -217,9 +217,9 @@
 /* окно бэктеста */
 #btOverlay{position:fixed;inset:0;background:rgba(5,8,15,.85);z-index:1000;display:none;align-items:center;justify-content:center;padding:14px;}
 #btWin{background:#131722;border:1px solid #2a2e39;border-radius:12px;width:100%;max-width:980px;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5);}
-#btBody{overflow:auto;padding:14px 16px;}
+#btBody{overflow-y:auto;overflow-x:hidden;padding:14px 16px;}
 .btRules{font-size:11px;color:#8a93a6;line-height:1.5;padding-bottom:10px;border-bottom:1px solid #1c2230;}
-.btSec{margin-top:14px;}
+.btSec{margin-top:14px;overflow-x:auto;}
 .btSecTitle{font-size:14px;color:#d1d4dc;font-weight:700;margin-bottom:6px;}
 .btSecTitle span{color:#5b6472;font-weight:400;font-size:11px;}
 .btStat{width:100%;border-collapse:collapse;background:#0d1117;border:1px solid #1c2230;border-radius:8px;}
@@ -230,6 +230,45 @@
 .btTrades th{background:#1a2030;color:#8a93a6;text-align:left;padding:6px 8px;font-size:10px;}
 .btTrades td{padding:5px 8px;border-top:1px solid #1c2230;color:#d1d4dc;white-space:nowrap;}
 .btFoot{margin-top:14px;font-size:10px;color:#5b6472;line-height:1.5;}
+
+/* групповой бэктест акций с трейлинг-стопом */
+.btUniverse{margin-top:20px;padding-top:16px;border-top:1px solid #2a2e39;}
+.btUniverseControls{display:grid;grid-template-columns:minmax(0,1fr) 130px 200px auto;gap:8px;align-items:end;margin-top:10px;}
+.btUniverseControls label{display:block;font-size:10px;color:#8a93a6;margin-bottom:4px;}
+.btUniverseControls input,.btUniverseControls select{box-sizing:border-box;width:100%;min-height:34px;background:#0d1117;border:1px solid #2a2e39;color:#d1d4dc;border-radius:6px;padding:7px 9px;font:600 11px inherit;}
+.btUniverseControls input:focus,.btUniverseControls select:focus{outline:none;border-color:#2962ff;}
+#btUniverseBtn{min-height:34px;padding:7px 14px;background:#1a2030;border:1px solid #2962ff;color:#7dd3fc;border-radius:6px;font:600 11px inherit;cursor:pointer;white-space:nowrap;}
+#btUniverseBtn:hover{background:#242c40;color:#bae6fd;}
+#btUniverseBtn:disabled{opacity:.55;cursor:wait;}
+#btUniverseStatus{min-height:16px;margin-top:8px;font-size:11px;color:#8a93a6;}
+.btUniverseTableWrap{overflow-x:auto;margin-top:8px;}
+#btUniverseResults .btTrades{min-width:760px;}
+#btUniverseResults .btTrades td,#btUniverseResults .btTrades th{text-align:right;}
+#btUniverseResults .btTrades td:first-child,#btUniverseResults .btTrades th:first-child{text-align:left;}
+.btTickerBtn{background:transparent;border:0;color:#7dd3fc;font:700 11px inherit;cursor:pointer;padding:3px 0;}
+.btTickerBtn:hover{color:#bae6fd;text-decoration:underline;}
+.btPositionsBtn,.btTradeChartBtn{background:#1a2030;border:1px solid #2a2e39;color:#7dd3fc;border-radius:4px;padding:4px 7px;font:600 10px inherit;cursor:pointer;white-space:nowrap;}
+.btPositionsBtn:hover,.btTradeChartBtn:hover{border-color:#2962ff;color:#bae6fd;}
+.btPositionDetail td{padding:8px!important;background:#0d1117;white-space:normal;}
+.btPositionDetail .btTrades{min-width:900px;margin-top:0;}
+.btPositionDetail .btTrades td,.btPositionDetail .btTrades th{text-align:right;white-space:nowrap;}
+.btPositionDetail .btTrades td:first-child,.btPositionDetail .btTrades th:first-child{text-align:left;}
+.btTradeLevels{color:#8a93a6;font-size:10px;margin:4px 0 8px;}
+.btUniverseSummary{font-size:11px;color:#9aa4b8;line-height:1.6;margin-top:8px;}
+.btUniverseErrors{font-size:10px;color:#f87171;line-height:1.5;margin-top:8px;white-space:normal;}
+@media(max-width:700px){.btUniverseControls{grid-template-columns:minmax(0,1fr);}.btUniverseControls input,.btUniverseControls select,#btUniverseBtn{width:100%;}}
+
+/* отдельное окно скринера покупки */
+#scanOverlay{position:fixed;inset:0;background:rgba(5,8,15,.85);z-index:1000;display:none;align-items:center;justify-content:center;padding:14px;}
+#scanWin{background:#131722;border:1px solid #2a2e39;border-radius:12px;width:100%;max-width:760px;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5);}
+#scanBody{overflow-y:auto;overflow-x:hidden;padding:10px 16px 16px;min-width:0;}
+#scanBody .scan-head{padding:2px 0 12px;border-bottom:1px solid #1c2230;}
+#scanBody #scanStat{min-width:150px;}
+#scanBody #scanList{padding-top:6px;}
+#scanBody .scan-item{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:10px;padding:10px 8px;}
+#scanBody .scan-item i{text-align:right;}
+.scan-help{font-size:11px;color:#8a93a6;line-height:1.5;margin:0 0 10px;}
+@media(max-width:600px){#scanOverlay{padding:6px;}#scanBody{padding:8px 10px 12px;}#scanBody .scan-item{grid-template-columns:60px minmax(0,1fr);}#scanBody .scan-item i{grid-column:1/-1;text-align:left;}#scanBody #scanStat{min-width:100%;text-align:left;}}
 </style>
 <base target="_blank">
 </head>
@@ -285,18 +324,8 @@
       <div><div class="metric-label">ATR (14)</div><div class="metric-value" id="atrValue">—</div></div>
     </div>
     <ul id="conditions"></ul>
-    <div class="panel-title" style="margin:12px 0 2px">Скринер покупки</div>
-    <div class="scan-head">
-      <button id="scanBtn" type="button" title="Проверить все акции по условиям сигнала">Сканировать</button>
-      <div class="scan-tf" id="scanTfGroup">
-        <button data-stf="4h" class="active" type="button">4ч</button>
-        <button data-stf="1d" type="button">1д</button>
-        <button data-stf="ov4" type="button" title="RSI < 30 и касание нижней границы канала">Перепрод.</button>
-      </div>
-      <span id="scanStat"></span>
-    </div>
-    <div id="scanList"></div>
     <div class="strategy-buttons">
+      <button id="scanOpenBtn" type="button">Скринер покупки</button>
       <button id="btBtn" type="button">Бэктест стратегии (EMA+MACD+RSI+ADX, трейлинг)</button>
       <button id="histBtn" type="button">История сигналов</button>
     </div>
@@ -314,6 +343,27 @@
       <button id="btClose" type="button">✕ Закрыть</button>
     </div>
     <div id="btBody"></div>
+  </div>
+</div>
+<div id="scanOverlay">
+  <div id="scanWin" role="dialog" aria-modal="true" aria-label="Скринер покупки">
+    <div id="scanHead">
+      <b>Скринер покупки</b>
+      <button id="scanClose" type="button">✕ Закрыть</button>
+    </div>
+    <div id="scanBody">
+      <div class="scan-head">
+        <button id="scanBtn" type="button" title="Проверить все акции по условиям сигнала">Сканировать</button>
+        <div class="scan-tf" id="scanTfGroup">
+          <button data-stf="4h" class="active" type="button">4ч</button>
+          <button data-stf="1d" type="button">1д</button>
+          <button data-stf="ov4" type="button" title="RSI < 30 и касание нижней границы канала">Перепрод.</button>
+        </div>
+        <span id="scanStat"></span>
+      </div>
+      <p class="scan-help">Выберите таймфрейм и запустите сканирование. Нажмите на найденную акцию, чтобы открыть её график.</p>
+      <div id="scanList"></div>
+    </div>
   </div>
 </div>
 <div id="histOverlay">
@@ -516,7 +566,7 @@ function notifyBuy(tfKey,s){
   if('Notification' in window&&Notification.permission==='granted')new Notification(TICKER+' · сигнал на покупку',{body:text,tag:'mtss-buy-'+key});
 }
 function build(tfKey,rows){
-  tf=tfKey;cache={};seriesRefs=[];
+  tf=tfKey;cache={};seriesRefs=[];window._btTradeLines=[];window._btTradeScaleSeries=null;
   document.getElementById('chart').innerHTML='';
   const c=CFG[tfKey];
   chart=LightweightCharts.createChart(document.getElementById('chart'),{
@@ -1482,9 +1532,17 @@ async function scanStocks(){
     ||'<div class="scan-item"><span>\u0441\u0438\u0433\u043d\u0430\u043b\u043e\u0432 \u043d\u0435\u0442</span></div>';
   btn.disabled=false;scanning=false;
 }
+function openScanner(){
+  document.getElementById('scanOverlay').style.display='flex';
+  scanStocks();
+}
+function closeScanner(){document.getElementById('scanOverlay').style.display='none';}
+document.getElementById('scanOpenBtn').addEventListener('click',openScanner);
+document.getElementById('scanClose').addEventListener('click',closeScanner);
+document.getElementById('scanOverlay').addEventListener('click',function(e){if(e.target.id==='scanOverlay')closeScanner();});
 document.getElementById('scanList').addEventListener('click',function(e){
   const it=e.target.closest('.scan-item[data-t]');
-  if(it)loadTicker(it.dataset.t);
+  if(it){closeScanner();loadTicker(it.dataset.t);}
 });
 
 /* ---------- пары окон: акция -> прогнозная цена (3 пары, 2 столбца) ---------- */
@@ -1719,13 +1777,16 @@ function restoreUIState(){
    Правила: цена>EMA20>EMA50, MACD hist>0, RSI 50–70, ADX(14) дневной>20.
    Вход: открытие следующей свечи. Выход: трейлинг-стоп 3×ATR(14) от максимума 22 свечей
    (стартовый стоп: минимум 10 свечей − 0,5×ATR), лимит 60 баров. Без комиссий. */
-function backtestRows(rows,drows,useAdx){
+function backtestRows(rows,drows,useAdx,startTs,minTarget){
   const n=rows.length;if(n<90)return null;
+  const fromTs=startTs||0,foundStart=rows.findIndex(function(r){return r[0]>=fromTs;});
+  const startIndex=Math.max(60,foundStart<0?60:foundStart);
+  if(startIndex>=n-2)return null;
   const cl=rows.map(function(r){return r[4];});
   const f=ema(cl,20),sl=ema(cl,50),rs=rsi(cl,14),md=macdC(cl,12,26,9),at=atr(rows,14);
   /* ADX>20 — только для дневного ТФ */
   const adxOwn=useAdx?adxC(rows,14):null;
-  const trades=[];let i=60;
+  const trades=[];let i=startIndex;
   while(i<n-1){
     const adxOk=!adxOwn||(adxOwn.adx[i]!==null&&adxOwn.adx[i]>20);
     if(f[i]!==null&&sl[i]!==null&&md.hist[i]!==null&&md.hist[i]>0&&rs[i]!==null&&rs[i]>=50&&rs[i]<=70
@@ -1733,8 +1794,8 @@ function backtestRows(rows,drows,useAdx){
       const entry=rows[i+1][1],a=at[i];
       if(a){
         let stop=entry-2*a;   /* стартовый стоп 2×ATR */
-        const risk=entry-stop;
-        if(risk>0&&risk/entry<0.15){
+        const risk=entry-stop,tp=entry+2*risk;
+        if(risk>0&&risk/entry<0.15&&tp-entry>=(minTarget||0)){
           let res=null,xt=null;
           for(let j=i+1;j<n;j++){
             if(j>i+1&&at[j]){
@@ -1745,7 +1806,7 @@ function backtestRows(rows,drows,useAdx){
             if(j-i>60){res=rows[j][4]-entry;xt=j;break;}
           }
           if(res===null){res=rows[n-1][4]-entry;xt=n-1;}
-          trades.push({r:res,entry:entry,R:res/risk,et:rows[i+1][0],xt:rows[xt][0],exit:entry+res,bars:xt-i});
+          trades.push({r:res,entry:entry,tp:tp,stop:entry-2*a,R:res/risk,et:rows[i+1][0],xt:rows[xt][0],exit:entry+res,bars:xt-i,reason:'current'});
           i=xt+1;continue;
         }
       }
@@ -1757,10 +1818,203 @@ function backtestRows(rows,drows,useAdx){
   const gl=-trades.filter(function(t){return t.r<=0;}).reduce(function(a,t){return a+t.r;},0);
   let eq=100,peak=100,dd=0;
   trades.forEach(function(t){eq*=1+t.r/t.entry;peak=Math.max(peak,eq);dd=Math.max(dd,(peak-eq)/peak*100);});
-  const bh=(cl[n-1]/cl[60]-1)*100;
-  return {n:trades.length,win:trades.length?wins.length/trades.length*100:0,
+  const bh=(cl[n-1]/cl[startIndex]-1)*100;
+  return {startIndex:startIndex,n:trades.length,win:trades.length?wins.length/trades.length*100:0,
     pf:gl?gp/gl:(gp?99:0),ret:eq-100,dd:dd,bh:bh,trades:trades,
     avgR:trades.length?trades.reduce(function(a,t){return a+t.R;},0)/trades.length:0};
+}
+/* Новая стратегия: пробой верхней Bollinger(20,2), TP=2R, стоп средней линии. */
+function backtestBollingerRows(rows,useTrailing,startTs,minTarget){
+  const n=rows.length;if(n<90)return null;
+  const fromTs=startTs||0,foundStart=rows.findIndex(function(r){return r[0]>=fromTs;});
+  const startIndex=Math.max(60,foundStart<0?60:foundStart);if(startIndex>=n-2)return null;
+  const cl=rows.map(function(r){return r[4];}),bb=bollinger(cl,20,2),at=atr(rows,14),trades=[];let i=startIndex;
+  while(i<n-1){
+    if(bb.upper[i]!==null&&bb.upper[i-1]!==null&&bb.basis[i]!==null&&cl[i]>bb.upper[i]&&cl[i-1]<=bb.upper[i-1]){
+      const entry=rows[i+1][1],initialStop=bb.basis[i],risk=entry-initialStop,tp=entry+2*risk;
+      if(risk>0&&risk/entry<0.15&&tp-entry>=(minTarget||0)){
+        let stop=initialStop,res=null,xt=null,exit=null,reason='open';
+        for(let j=i+1;j<n;j++){
+          if(useTrailing){
+            if(j>i+1&&at[j]){
+              const hh=Math.max.apply(null,rows.slice(Math.max(0,j-21),j+1).map(function(r){return r[2];}));
+              stop=Math.max(stop,hh-3*at[j]);
+            }
+          }else if(bb.basis[j]!==null)stop=bb.basis[j];
+          /* Если TP и стоп попали в одну свечу, консервативно считаем стоп первым. */
+          if(rows[j][3]<=stop){res=stop-entry;xt=j;exit=stop;reason=useTrailing?'trailing':'middle';break;}
+          if(rows[j][2]>=tp){res=tp-entry;xt=j;exit=tp;reason='tp';break;}
+          if(j-i>60){res=rows[j][4]-entry;xt=j;exit=rows[j][4];reason='time';break;}
+        }
+        if(res===null){res=rows[n-1][4]-entry;xt=n-1;exit=rows[n-1][4];}
+        trades.push({r:res,entry:entry,tp:tp,stop:initialStop,R:res/risk,et:rows[i+1][0],xt:rows[xt][0],exit:exit,bars:xt-i,reason:reason});
+        i=xt+1;continue;
+      }
+    }
+    i++;
+  }
+  const wins=trades.filter(function(t){return t.r>0;}),gp=wins.reduce(function(a,t){return a+t.r;},0);
+  const gl=-trades.filter(function(t){return t.r<=0;}).reduce(function(a,t){return a+t.r;},0);
+  let eq=100,peak=100,dd=0;trades.forEach(function(t){eq*=1+t.r/t.entry;peak=Math.max(peak,eq);dd=Math.max(dd,(peak-eq)/peak*100);});
+  return {startIndex:startIndex,n:trades.length,win:trades.length?wins.length/trades.length*100:0,
+    pf:gl?gp/gl:(gp?99:0),ret:eq-100,dd:dd,bh:(cl[n-1]/cl[startIndex]-1)*100,trades:trades,
+    avgR:trades.length?trades.reduce(function(a,t){return a+t.R;},0)/trades.length:0};
+}
+/* ---------- групповой бэктест: последние 12 месяцев + разогрев индикаторов ---------- */
+const BT_UNIVERSE_DEFAULT='MTSS,SBER,GAZP,LKOH,ROSN,NVTK,GMKN,PLZL,TATN,YDEX';
+const BT_MIN_TARGET=100;
+const BT_STRATEGIES={current:'Текущая: EMA + MACD + RSI + ADX',bbTrail:'Bollinger + трейлинг-стоп',bbMiddle:'Bollinger + стоп по средней линии'};
+const btUniverseState={tickers:BT_UNIVERSE_DEFAULT,mode:'all',strategy:'compare',running:false,status:'Список можно изменить. Для ускорения выберите только 1д.',results:[],errors:[],order:[]};
+const btUniverseCache={};
+function btEsc(v){return String(v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function btDateStr(d){return d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0');}
+function btPfPercent(trades){
+  let gp=0,gl=0;trades.forEach(function(t){const p=t.r/t.entry*100;if(p>0)gp+=p;else gl-=p;});
+  return gl?gp/gl:(gp?99:0);
+}
+function btNetReturn(trades,cost){return trades.reduce(function(eq,t){return eq*(1+t.r/t.entry-cost);},100)-100;}
+function btUniverseHtml(){
+  const mode=btUniverseState.mode,strategy=btUniverseState.strategy;
+  const buttonText=btUniverseState.running?'Анализирую…':strategy==='compare'?'Сравнить стратегии':'Анализировать акции';
+  return '<div class="btUniverse"><div class="btSecTitle">Сравнение стратегий <span>только позиции с целью от 100 ₽</span></div>'
+    +'<div class="btRules">Период — последние 12 месяцев. Новая стратегия: пробой верхней Bollinger(20; 2), вход на следующей свече, '
+    +'стоп у средней линии и TP=2R. Вариант 1 — трейлинг 3×ATR; вариант 2 — выход при касании средней линии. '
+    +'Текущая стратегия использует прежние BUY и трейлинг; её TP=2R нужен для общего фильтра. Показываются только позиции, у которых TP−вход ≥ 100 ₽.</div>'
+    +'<div class="btUniverseControls"><div><label for="btUniverseTickers">Тикеры через запятую (максимум 20)</label>'
+    +'<input id="btUniverseTickers" value="'+btEsc(btUniverseState.tickers)+'" autocomplete="off" spellcheck="false"></div>'
+    +'<div><label for="btUniverseTf">Таймфрейм</label><select id="btUniverseTf">'
+    +'<option value="all"'+(mode==='all'?' selected':'')+'>4ч + 1д</option>'
+    +'<option value="4h"'+(mode==='4h'?' selected':'')+'>Только 4ч</option>'
+    +'<option value="1d"'+(mode==='1d'?' selected':'')+'>Только 1д</option></select></div>'
+    +'<div><label for="btUniverseStrategy">Стратегия</label><select id="btUniverseStrategy">'
+    +'<option value="compare"'+(strategy==='compare'?' selected':'')+'>Сравнить все три</option>'
+    +'<option value="current"'+(strategy==='current'?' selected':'')+'>Текущая стратегия</option>'
+    +'<option value="bbTrail"'+(strategy==='bbTrail'?' selected':'')+'>Bollinger + трейлинг</option>'
+    +'<option value="bbMiddle"'+(strategy==='bbMiddle'?' selected':'')+'>Bollinger + средняя</option></select></div>'
+    +'<div><button id="btUniverseBtn" type="button"'+(btUniverseState.running?' disabled':'')+'>'+buttonText+'</button></div></div>'
+    +'<div id="btUniverseStatus"></div><div id="btUniverseResults"></div></div>';
+}
+async function btFetchRange(t,interval,fromDays){
+  const now=new Date();now.setUTCHours(0,0,0,0);
+  const cacheKey=t+'|'+interval+'|'+fromDays+'|'+btDateStr(now);
+  if(btUniverseCache[cacheKey])return btUniverseCache[cacheKey];
+  const map=new Map(),start=new Date(now.getTime()+fromDays*86400000),windowDays=interval===60?20:300;
+  for(let cur=new Date(start);cur<=now;){
+    const end=new Date(Math.min(now.getTime(),cur.getTime()+(windowDays-1)*86400000));
+    const params='&interval='+interval+'&from='+btDateStr(cur)+'&till='+btDateStr(end);
+    let part=null,lastError=null;
+    for(let attempt=0;attempt<2&&!part;attempt++){
+      try{part=await fetchMoex(params,t);}catch(e){lastError=e;await new Promise(function(r){setTimeout(r,250);});}
+    }
+    if(!part)throw lastError||new Error('нет данных '+t);
+    part.forEach(function(r){map.set(r[0],r);});
+    cur=new Date(end.getTime()+86400000);
+    await new Promise(function(r){setTimeout(r,60);});
+  }
+  const rows=[...map.values()].sort(function(a,b){return a[0]-b[0];});
+  btUniverseCache[cacheKey]=rows;return rows;
+}
+async function btLoadUniverseTicker(t,mode){
+  const need4=mode==='all'||mode==='4h',need1=mode==='all'||mode==='1d';
+  const tasks=[];
+  if(need4)tasks.push(btFetchRange(t,60,-400).then(function(rows){return resample4h(rows);}));
+  if(need1)tasks.push(btFetchRange(t,24,-550));
+  const loaded=await Promise.all(tasks),out={};let p=0;
+  if(need4)out['4h']=loaded[p++];
+  if(need1)out['1d']=loaded[p];
+  return out;
+}
+function btResultKey(x){return x.ticker+'|'+x.tf+'|'+x.strategy;}
+function btPositionDetails(x){
+  const key=btEsc(btResultKey(x));
+  const rows=x.trades.map(function(t,index){
+    const pct=t.r/t.entry*100,col=pct>=0?'#34d399':'#f87171';
+    return '<tr><td>'+t2s(t.et)+'</td><td>'+fmt.format(t.entry)+'</td><td style="color:#34d399">'+fmt.format(t.tp)+'</td>'
+      +'<td style="color:#f87171">'+fmt.format(t.stop)+'</td><td>'+t2s(t.xt)+'</td><td>'+fmt.format(t.exit)+'</td>'
+      +'<td style="color:'+col+';font-weight:600">'+(pct>=0?'+':'')+pct.toFixed(2)+'%</td>'
+      +'<td><button class="btTradeChartBtn" data-bt-key="'+key+'" data-bt-index="'+index+'" type="button">На график</button></td></tr>';
+  }).join('');
+  return '<div class="btTradeLevels">Все уровни в рублях. TP−вход не менее 100 ₽; стоп показан на момент входа.</div>'
+    +'<div class="btUniverseTableWrap"><table class="btTrades"><thead><tr><th>Вход</th><th>Вход ₽</th><th>TP ₽</th><th>Стоп ₽</th><th>Выход</th><th>Выход ₽</th><th>Результат</th><th>График</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
+function renderBtUniverse(){
+  const host=document.getElementById('btUniverseResults'),status=document.getElementById('btUniverseStatus');
+  if(!host||!status)return;
+  status.textContent=btUniverseState.status;
+  const btn=document.getElementById('btUniverseBtn');
+  if(btn){btn.disabled=btUniverseState.running;btn.textContent=btUniverseState.running?'Анализирую…':btUniverseState.strategy==='compare'?'Сравнить стратегии':'Анализировать акции';}
+  const modes=btUniverseState.mode==='all'?['4h','1d']:[btUniverseState.mode];
+  const strategies=btUniverseState.strategy==='compare'?['current','bbTrail','bbMiddle']:[btUniverseState.strategy];let html='';
+  modes.forEach(function(tf){strategies.forEach(function(strategy){
+    const rows=btUniverseState.results.filter(function(x){return x.tf===tf&&x.strategy===strategy&&x.n>0;}).sort(function(a,b){
+      return btUniverseState.order.indexOf(a.ticker)-btUniverseState.order.indexOf(b.ticker);
+    });
+    if(!rows.length)return;
+    const avg=function(fn){return rows.reduce(function(s,x){return s+fn(x);},0)/rows.length;};
+    const allTrades=rows.reduce(function(a,x){return a.concat(x.trades);},[]),trades=allTrades.length;
+    const wins=allTrades.filter(function(t){return t.r>0;}).length,netPositive=rows.filter(function(x){return x.retNet10>0;}).length;
+    html+='<div class="btSec"><div class="btSecTitle">'+(tf==='4h'?'4 часа':'1 день')+' · '+BT_STRATEGIES[strategy]+' <span>('+rows.length+' акций с позициями)</span></div>'
+      +'<div class="btUniverseTableWrap"><table class="btTrades"><thead><tr><th>Акция</th><th>Сделок</th><th>WinRate</th><th>PF</th><th>Доход</th><th>После 0,1%</th><th>Просадка</th><th>B&amp;H</th><th>Позиции</th></tr></thead><tbody>'
+      +rows.map(function(x){
+        const color=function(v){return v>=0?'#34d399':'#f87171';},pct=function(v){return(v>=0?'+':'')+v.toFixed(2)+'%';};
+        return '<tr><td><button class="btTickerBtn" data-bt-ticker="'+x.ticker+'" type="button">'+x.ticker+'</button></td>'
+          +'<td>'+x.n+'</td><td>'+x.win.toFixed(1)+'%</td><td>'+x.pfPct.toFixed(2)+'</td>'
+          +'<td style="color:'+color(x.ret)+';font-weight:600">'+pct(x.ret)+'</td>'
+          +'<td style="color:'+color(x.retNet10)+';font-weight:600">'+pct(x.retNet10)+'</td>'
+          +'<td style="color:#f2c14e">'+x.dd.toFixed(2)+'%</td><td style="color:'+color(x.bh)+'">'+pct(x.bh)+'</td>'
+          +'<td><button class="btPositionsBtn" type="button">Показать</button></td></tr>'
+          +'<tr class="btPositionDetail" style="display:none"><td colspan="9">'+btPositionDetails(x)+'</td></tr>';
+      }).join('')+'</tbody></table></div>'
+      +'<div class="btUniverseSummary">Средний доход по акциям с позициями: <b>'+avg(function(x){return x.ret;}).toFixed(2)+'%</b>'
+      +' · после 0,1%: <b>'+avg(function(x){return x.retNet10;}).toFixed(2)+'%</b>'
+      +' · прибыльных после издержек: <b>'+netPositive+'/'+rows.length+'</b>'
+      +' · сделок: <b>'+trades+'</b> · WinRate: <b>'+(trades?wins/trades*100:0).toFixed(1)+'%</b>'
+      +' · общий PF: <b>'+btPfPercent(allTrades).toFixed(2)+'</b>'
+      +' · средняя просадка: <b>'+avg(function(x){return x.dd;}).toFixed(2)+'%</b></div></div>';
+  });});
+  if(!html&&!btUniverseState.running){
+    html='<div class="btFoot">'+(btUniverseState.results.length?'Нет позиций, у которых TP−вход ≥ 100 ₽. Нулевые строки и дополнительные сигналы скрыты.'
+      :'Нажмите «Сравнить стратегии». Здесь будут только подходящие позиции, без дополнительных сигналов.')+'</div>';
+  }
+  if(btUniverseState.errors.length)html+='<div class="btUniverseErrors">Не удалось обработать: '+btUniverseState.errors.map(function(e){return btEsc(e.ticker+' — '+e.message);}).join('<br>')+'</div>';
+  host.innerHTML=html;
+}
+async function runBtUniverse(){
+  if(btUniverseState.running)return;
+  const input=document.getElementById('btUniverseTickers'),select=document.getElementById('btUniverseTf'),strategySelect=document.getElementById('btUniverseStrategy');
+  if(!input||!select||!strategySelect)return;
+  const tickers=[...new Set(input.value.toUpperCase().split(/[\s,;]+/).filter(function(t){return /^[A-Z0-9]{1,12}$/.test(t);}))].slice(0,20);
+  if(!tickers.length){btUniverseState.status='Введите хотя бы один корректный тикер.';renderBtUniverse();return;}
+  btUniverseState.tickers=tickers.join(',');btUniverseState.order=tickers.slice();btUniverseState.mode=select.value;btUniverseState.strategy=strategySelect.value;
+  btUniverseState.running=true;btUniverseState.results=[];btUniverseState.errors=[];
+  btUniverseState.status='Подготовка анализа '+tickers.length+' акций…';renderBtUniverse();
+  const startTs=Date.now()/1000-365*86400,strategies=btUniverseState.strategy==='compare'?['current','bbTrail','bbMiddle']:[btUniverseState.strategy];let cursor=0,done=0;
+  async function worker(){
+    while(cursor<tickers.length){
+      const index=cursor++,t=tickers[index];
+      btUniverseState.status='Загружаю '+t+' · обработано '+done+'/'+tickers.length+'…';renderBtUniverse();
+      try{
+        const loaded=await btLoadUniverseTicker(t,btUniverseState.mode);
+        ['4h','1d'].forEach(function(tf){
+          if(!loaded[tf])return;
+          strategies.forEach(function(strategy){
+            const r=strategy==='current'?backtestRows(loaded[tf],null,tf==='1d',startTs,BT_MIN_TARGET)
+              :backtestBollingerRows(loaded[tf],strategy==='bbTrail',startTs,BT_MIN_TARGET);
+            if(!r){btUniverseState.errors.push({ticker:t,message:tf+': мало истории для выбранного периода'});return;}
+            r.ticker=t;r.tf=tf;r.strategy=strategy;r.pfPct=btPfPercent(r.trades);r.retNet10=btNetReturn(r.trades,0.001);
+            btUniverseState.results.push(r);
+          });
+        });
+      }catch(e){btUniverseState.errors.push({ticker:t,message:e.message||'ошибка загрузки'});}
+      done++;btUniverseState.status='Обработано '+done+'/'+tickers.length+'…';renderBtUniverse();
+    }
+  }
+  await Promise.all([worker(),worker()]);
+  btUniverseState.running=false;
+  const positions=btUniverseState.results.reduce(function(s,x){return s+x.n;},0);
+  btUniverseState.status='Готово: '+positions+' позиций с целью от 100 ₽ · '+new Date().toLocaleTimeString('ru-RU')
+    +(btUniverseState.errors.length?' · ошибок: '+btUniverseState.errors.length:'');
+  renderBtUniverse();
 }
 function runBacktest(){
   const body=document.getElementById('btBody');
@@ -1770,41 +2024,80 @@ function runBacktest(){
   setTimeout(function(){
     let html='<div class="btRules">Правила: цена &gt; EMA20 &gt; EMA50, MACD &gt; 0, RSI 50–70'
       +'; на 1д дополнительно ADX &gt; 20. Вход — открытие следующей свечи, стоп 2×ATR, '
-      +'выход — трейлинг 3×ATR от максимума 22 свечей, лимит 60 баров. Без комиссий.</div>';
+      +'выход — трейлинг 3×ATR от максимума 22 свечей, лимит 60 баров. Показаны только позиции с расчётным TP−вход ≥ 100 ₽. Без комиссий.</div>';
     [['4h','4 часа'],['1d','1 день']].forEach(function(pair){
       const rows=RAW[pair[0]];
       if(!rows||rows.length<90){html+='<div class="btSec"><b>'+pair[1]+'</b>: мало истории</div>';return;}
-      const r=backtestRows(rows,RAW['1d'],pair[0]==='1d');
+      const r=backtestRows(rows,RAW['1d'],pair[0]==='1d',0,BT_MIN_TARGET);
       if(!r){html+='<div class="btSec"><b>'+pair[1]+'</b>: мало истории</div>';return;}
       const col=function(v){return v>=0?'#34d399':'#f87171';};
       html+='<div class="btSec"><div class="btSecTitle">'+pair[1]+' <span>('+rows.length+' свечей)</span></div>'
         +'<table class="btStat"><tr>'
         +'<td>Сделок<br><b>'+r.n+'</b></td>'
         +'<td>Винрейт<br><b>'+r.win.toFixed(0)+'%</b></td>'
-        +'<td>Profit Factor<br><b>'+r.pf.toFixed(2)+'</b></td>'
+        +'<td>Profit Factor<br><b>'+btPfPercent(r.trades).toFixed(2)+'</b></td>'
         +'<td>Средний R<br><b>'+r.avgR.toFixed(2)+'</b></td>'
         +'<td>Доход<br><b style="color:'+col(r.ret)+'">'+(r.ret>=0?'+':'')+r.ret.toFixed(1)+'%</b></td>'
         +'<td>Просадка<br><b style="color:#f2c14e">'+r.dd.toFixed(1)+'%</b></td>'
         +'<td>Купи-и-держи<br><b style="color:'+col(r.bh)+'">'+r.bh.toFixed(1)+'%</b></td>'
         +'</tr></table>';
       if(r.trades.length){
-        html+='<table class="btTrades"><thead><tr><th>Вход (дата)</th><th>Цена входа</th><th>Выход (дата)</th><th>Цена выхода</th><th>Баров</th><th>Результат</th><th>R</th></tr></thead><tbody>'
+        html+='<table class="btTrades"><thead><tr><th>Вход (дата)</th><th>Цена входа</th><th>Тейк-профит</th><th>Стоп-лосс</th><th>Выход (дата)</th><th>Цена выхода</th><th>Результат</th></tr></thead><tbody>'
           +r.trades.map(function(t){
             const pct=t.r/t.entry*100;
-            return '<tr><td>'+t2s(t.et)+'</td><td>'+fmt.format(t.entry)+'</td><td>'+t2s(t.xt)+'</td>'
-              +'<td>'+fmt.format(t.exit)+'</td><td>'+t.bars+'</td>'
-              +'<td style="color:'+col(pct)+';font-weight:600">'+(pct>=0?'+':'')+pct.toFixed(2)+'%</td>'
-              +'<td style="color:'+col(t.R)+'">'+t.R.toFixed(2)+'</td></tr>';
+            return '<tr><td>'+t2s(t.et)+'</td><td>'+fmt.format(t.entry)+'</td>'
+              +'<td style="color:#34d399">'+fmt.format(t.tp)+'</td><td style="color:#f87171">'+fmt.format(t.stop)+'</td>'
+              +'<td>'+t2s(t.xt)+'</td><td>'+fmt.format(t.exit)+'</td>'
+              +'<td style="color:'+col(pct)+';font-weight:600">'+(pct>=0?'+':'')+pct.toFixed(2)+'%</td></tr>';
           }).join('')+'</tbody></table>';
-      }else html+='<div style="color:#5b6472;font-size:11px;margin-top:6px;">Сделок не было — условия стратегии не выполнялись.</div>';
+      }else html+='<div style="color:#5b6472;font-size:11px;margin-top:6px;">Нет позиций с разницей TP−вход от 100 ₽. Дополнительные сигналы не показываются.</div>';
       html+='</div>';
     });
     html+='<div class="btFoot">Модель без комиссий и проскальзывания (вычтите ~0,1–0,2% на сделку), на загруженной истории. Малое число сделок — ориентир, а не статистика. Не инвестиционная рекомендация.</div>';
-    body.innerHTML=html;
+    body.innerHTML=html+btUniverseHtml();
+    renderBtUniverse();
   },50);
 }
 function closeBacktest(){document.getElementById('btOverlay').style.display='none';}
+async function btShowTradeOnChart(key,index){
+  const r=btUniverseState.results.find(function(x){return btResultKey(x)===key;});if(!r||!r.trades[index])return;
+  const trade=r.trades[index];closeBacktest();
+  if(TICKER!==r.ticker)await loadTicker(r.ticker);
+  if(TICKER!==r.ticker||!RAW[r.tf])return;
+  if(tf!==r.tf){build(r.tf,RAW[r.tf]);document.querySelectorAll('#tfGroup button').forEach(function(x){x.classList.toggle('active',x.dataset.tf===r.tf);});}
+  if(!liveCandleSeries||!chart)return;
+  if(window._btTradeLines)window._btTradeLines.forEach(function(L){try{liveCandleSeries.removePriceLine(L);}catch(e){}});
+  window._btTradeLines=[
+    {price:trade.entry,color:'#2962ff',title:'Вход'},
+    {price:trade.tp,color:'#34d399',title:'Тейк-профит'},
+    {price:trade.stop,color:'#f87171',title:'Стоп-лосс'}
+  ].map(function(v){return liveCandleSeries.createPriceLine({price:v.price,color:v.color,lineWidth:2,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:v.title+' '+fmt.format(v.price)});});
+  const step=r.tf==='1d'?86400:r.tf==='4h'?14400:3600;
+  /* Невидимые опорные точки расширяют автомасштаб: вход, TP и стоп видны одновременно. */
+  if(window._btTradeScaleSeries){try{chart.removeSeries(window._btTradeScaleSeries);}catch(e){}}
+  window._btTradeScaleSeries=chart.addSeries(LightweightCharts.LineSeries,{
+    color:'rgba(0,0,0,0)',lineVisible:false,priceLineVisible:false,lastValueVisible:false,
+    crosshairMarkerVisible:false
+  },0);
+  window._btTradeScaleSeries.setData([
+    {time:trade.et-step,value:trade.stop},
+    {time:trade.et,value:trade.entry},
+    {time:trade.et+step,value:trade.tp}
+  ]);
+  chart.timeScale().setVisibleRange({from:trade.et-5*step,to:trade.xt+5*step});
+  document.getElementById('legend').textContent=r.ticker+' · '+BT_STRATEGIES[r.strategy]+' · вход '+fmt.format(trade.entry)+' ₽ · TP '+fmt.format(trade.tp)+' ₽ · стоп '+fmt.format(trade.stop)+' ₽';
+  document.getElementById('chart').scrollIntoView({behavior:'smooth',block:'center'});
+}
 document.getElementById('btBtn').addEventListener('click',runBacktest);
+document.getElementById('btBody').addEventListener('click',async function(e){
+  if(e.target.id==='btUniverseBtn'){runBtUniverse();return;}
+  const positions=e.target.closest('.btPositionsBtn');
+  if(positions){const row=positions.closest('tr').nextElementSibling;if(row){const show=row.style.display==='none';row.style.display=show?'table-row':'none';positions.textContent=show?'Скрыть':'Показать';}return;}
+  const tradeBtn=e.target.closest('.btTradeChartBtn');
+  if(tradeBtn){await btShowTradeOnChart(tradeBtn.dataset.btKey,Number(tradeBtn.dataset.btIndex));return;}
+  const b=e.target.closest('.btTickerBtn');
+  if(b){closeBacktest();loadTicker(b.dataset.btTicker);}
+});
 
 /* ---------- вкладка «История сигналов» ---------- */
 function renderHistory(){
@@ -1875,7 +2168,7 @@ function closeHistory(){document.getElementById('histOverlay').style.display='no
 document.getElementById('histBtn').addEventListener('click',openHistory);
 document.getElementById('histClose').addEventListener('click',closeHistory);
 document.getElementById('histOverlay').addEventListener('click',function(e){if(e.target.id==='histOverlay')closeHistory();});
-document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeHistory();closeBacktest();}});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeHistory();closeBacktest();closeScanner();}});
 document.getElementById('btClose').addEventListener('click',closeBacktest);
 document.getElementById('btOverlay').addEventListener('click',function(e){if(e.target.id==='btOverlay')closeBacktest();});
 document.querySelectorAll('#histTable thead [data-f]').forEach(function(el){
