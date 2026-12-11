@@ -268,10 +268,18 @@
 #scanBody .scan-head{padding:2px 0 12px;border-bottom:1px solid #1c2230;}
 #scanBody #scanStat{min-width:150px;}
 #scanBody #scanList{padding-top:6px;}
-#scanBody .scan-item{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:10px;padding:10px 8px;}
+#scanBody .scan-item{display:grid;grid-template-columns:72px minmax(60px,1fr) 112px 320px;gap:10px;padding:10px 8px;}
 #scanBody .scan-item i{text-align:right;}
+#scanBody .scan-item .scanStrategy{font-style:normal;font-weight:700;font-size:10px;white-space:nowrap;justify-self:start;border-radius:4px;padding:3px 6px;}
+#scanBody .scanStrategy.s1{color:#f2c14e;background:rgba(242,193,78,.12);border:1px solid rgba(242,193,78,.28);}
+#scanBody .scanStrategy.s2{color:#67e8f9;background:rgba(103,232,249,.10);border:1px solid rgba(103,232,249,.25);}
+#scanBody .scanStrategy.ov{color:#c4b5fd;background:rgba(196,181,253,.10);border:1px solid rgba(196,181,253,.24);}
+#scanBody .scan-columns{cursor:default;padding-top:5px;padding-bottom:5px;color:#787b86;font-size:10px;border-bottom:1px solid #2a2e39;}
+#scanBody .scan-columns:hover{background:transparent;}
+#scanBody .scan-columns b,#scanBody .scan-columns span,#scanBody .scan-columns em,#scanBody .scan-columns i{color:#787b86;font-size:10px;font-style:normal;font-weight:600;}
 .scan-help{font-size:11px;color:#8a93a6;line-height:1.5;margin:0 0 10px;}
-@media(max-width:600px){#scanOverlay{padding:6px;}#scanBody{padding:8px 10px 12px;}#scanBody .scan-item{grid-template-columns:60px minmax(0,1fr);}#scanBody .scan-item i{grid-column:1/-1;text-align:left;}#scanBody #scanStat{min-width:100%;text-align:left;}}
+@media(max-width:800px) and (min-width:601px){#scanBody .scan-item{grid-template-columns:60px minmax(45px,1fr) 104px 250px;gap:7px;}#scanBody .scan-item .scanStrategy{font-size:9px;padding:3px 4px;}}
+@media(max-width:600px){#scanOverlay{padding:6px;}#scanBody{padding:8px 10px 12px;}#scanBody .scan-item{grid-template-columns:60px minmax(0,1fr) 104px;gap:6px;}#scanBody .scan-item i{grid-column:1/-1;text-align:left;}#scanBody .scan-item .scanStrategy{font-size:9px;padding:3px 4px;}#scanBody #scanStat{min-width:100%;text-align:left;}}
 </style>
 <base target="_blank">
 </head>
@@ -364,7 +372,7 @@
         </div>
         <span id="scanStat"></span>
       </div>
-      <p class="scan-help">Выберите таймфрейм и запустите сканирование. Нажмите на найденную акцию, чтобы открыть её график.</p>
+      <p class="scan-help">Выберите таймфрейм и запустите сканирование. На 1д проверяются обе стратегии; столбец «Стратегия» показывает источник каждого сигнала. Нажмите на строку, чтобы открыть график.</p>
       <div id="scanList"></div>
     </div>
   </div>
@@ -1584,7 +1592,7 @@ async function scanStocks(){
           const ch=extChannel(rows4h,CFG['4h'].channel.len,0);
           if(ch){
             const u=ch.up[ch.up.length-1],l=ch.lo[ch.lo.length-1];
-            if(close<=l+(u-l)*0.25){lastPrices[t]=close;found.push({t:t,name:list[i][1]||tickerNames[t]||'',price:close,bt:rows4h[rows4h.length-1][0],rsi:rvl,tp:(computeTP(rows4h)||{}).tp});}
+            if(close<=l+(u-l)*0.25){lastPrices[t]=close;found.push({t:t,name:list[i][1]||tickerNames[t]||'',strategy:'ov',price:close,bt:rows4h[rows4h.length-1][0],rsi:rvl,tp:(computeTP(rows4h)||{}).tp});}
           }
         }
       }else{
@@ -1594,17 +1602,40 @@ async function scanStocks(){
           const av=adxC(rows4h,14).adx[rows4h.length-1];
           ok=ok&&av!==null&&av>20;
         }
-        if(ok){lastPrices[t]=close;found.push({t:t,name:list[i][1]||tickerNames[t]||'',price:close,bt:rows4h[rows4h.length-1][0],rsi:rvl,tp:(computeTP(rows4h)||{}).tp});}
+        if(ok){lastPrices[t]=close;found.push({t:t,name:list[i][1]||tickerNames[t]||'',strategy:1,price:close,bt:rows4h[rows4h.length-1][0],rsi:rvl,tp:(computeTP(rows4h)||{}).tp});}
+        /* Strategy-2 работает только на 1д: сигнал на закрытой свече, вход — открытие текущей. */
+        if(scanTf==='1d'){
+          const s2=strategy2At(rows4h,rows4h.length-2,strategy2Indicators(rows4h));
+          if(s2){lastPrices[t]=close;found.push({t:t,name:list[i][1]||tickerNames[t]||'',strategy:2,price:s2.entry,bt:s2.bt,rsi:s2.rsi,stop:s2.stop,tp:s2.tp});}
+        }
       }
     }catch(e){}
     await new Promise(r=>setTimeout(r,140));   /* ~7 запросов/сек — бережно к бирже */
   }
-  stat.textContent='найдено: '+found.length+' · '+new Date().toLocaleTimeString('ru-RU');
+  const n1=found.filter(function(x){return x.strategy===1;}).length,n2=found.filter(function(x){return x.strategy===2;}).length;
+  stat.textContent='сигналов: '+found.length+(scanTf==='1d'?' · С1: '+n1+' · С2: '+n2:'')+' · '+new Date().toLocaleTimeString('ru-RU');
   finishHistoryBackfill(historyAdded);
-  found.forEach(x=>logSignal(x.t,scanTf==='ov4'?'ОВ':'SCR',1,x.price,x.bt,scanTf));
-  out.innerHTML=found.map(x=>'<div class="scan-item" data-t="'+x.t+'"><b>'+x.t+'</b><span>'+(x.name||'')+'</span><i>'+fmt.format(x.price)+' \u20bd \u00b7 RSI '+x.rsi.toFixed(0)+(x.tp?' \u00b7 TP '+fmt.format(x.tp):'')+'</i></div>').join('')
-    ||'<div class="scan-item"><span>\u0441\u0438\u0433\u043d\u0430\u043b\u043e\u0432 \u043d\u0435\u0442</span></div>';
+  found.forEach(function(x){
+    if(x.strategy===2)logSignal(x.t,'S2',1,x.price,x.bt,'1d',{strategy:2,stop:x.stop,tp:x.tp});
+    else logSignal(x.t,scanTf==='ov4'?'ОВ':'SCR',1,x.price,x.bt,scanTf);
+  });
+  renderScanResults(found);
   btn.disabled=false;scanning=false;
+}
+function renderScanResults(found){
+  const out=document.getElementById('scanList');
+  if(!found.length){out.innerHTML='<div class="scan-item"><span style="grid-column:1/-1">сигналов нет</span></div>';return;}
+  const head='<div class="scan-item scan-columns" aria-hidden="true"><b>Акция</b><span>Компания</span><em>Стратегия</em><i>Цена / индикаторы</i></div>';
+  out.innerHTML=head+found.map(function(x){
+    const isS2=x.strategy===2,isOv=x.strategy==='ov';
+    const label=isS2?'Стратегия-2':isOv?'Перепроданность':'Стратегия-1';
+    const cls=isS2?'s2':isOv?'ov':'s1';
+    const levels=isS2
+      ?fmt.format(x.price)+' ₽ · RSI '+x.rsi.toFixed(0)+' · SL '+fmt.format(x.stop)+' · TP '+fmt.format(x.tp)
+      :fmt.format(x.price)+' ₽ · RSI '+x.rsi.toFixed(0)+(x.tp?' · TP '+fmt.format(x.tp):'');
+    return '<div class="scan-item" data-t="'+x.t+'" title="'+label+' · открыть график '+x.t+'"><b>'+x.t+'</b><span>'+(x.name||'')+'</span>'
+      +'<em class="scanStrategy '+cls+'">'+label+'</em><i>'+levels+'</i></div>';
+  }).join('');
 }
 function openScanner(){
   document.getElementById('scanOverlay').style.display='flex';
