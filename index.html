@@ -498,7 +498,7 @@ function notifyBuy(tfKey,s){
   const key=tfKey+':'+s.time;if(lastAlertKey===key)return;lastAlertKey=key;
   if(navigator.vibrate)navigator.vibrate([200,100,200,100,500]);
   const text=`${TICKER} · ${tfKey}: вход около ${fmt.format(s.close)} ₽, ориентировочный стоп ${fmt.format(s.stop)} ₽ (риск ${s.risk.toFixed(2)}%).`;
-  logSignal(TICKER,'BUY',1,s.close,0,tfKey);
+  logSignal(TICKER,'BUY',1,s.close,s.time,tfKey);
   /* новый сигнал = новая сделка: трейлинг-стоп начинается заново от 2×ATR */
   delete trailStops[TICKER];delete stopAlerted[TICKER];
   try{localStorage.setItem('trailStops',JSON.stringify(trailStops));}catch(e){}
@@ -616,20 +616,145 @@ function extChannel(rows,len,proj){
 }
 
 /* ---------- стрелки: BB + свечные паттерны + дивергенции ---------- */
+const SIG_JOURNAL_LIMIT=5000,HISTORY_BACKFILL_DAYS=30;
+let signalKeys={},historyClearedAt=0,historyPricesAt=0;
+try{historyClearedAt=+localStorage.getItem('historyClearedAt')||0;}catch(e){}
+function signalKey(tk,type,bt,tfKey,dir){return [tk,type,tfKey||'',bt,dir||0].join(':');}
+function rebuildSignalKeys(){
+  signalKeys={};
+  sigJournal.forEach(function(sg){if(sg.bt)signalKeys[signalKey(sg.tk,sg.type,sg.bt,sg.tf,sg.dir)]=1;});
+}
+function saveSignalJournal(){
+  sigJournal.sort(function(a,b){return b.t-a.t;});
+  if(sigJournal.length>SIG_JOURNAL_LIMIT)sigJournal.length=SIG_JOURNAL_LIMIT;
+  rebuildSignalKeys();
+  try{localStorage.setItem('sigJournal',JSON.stringify(sigJournal));}catch(e){}
+}
 function logSignal(tk,type,dir,price,bt,tfKey){
   const now=Date.now();
   const sigTf=tfKey||tf||'';   /* по умолчанию — текущий таймфрейм графика */
   /* сигнал, привязанный к свече (bt), записывается один раз на свечу */
-  if(bt&&sigJournal.slice(0,300).some(function(sg){return sg.tk===tk&&sg.type===type&&sg.bt===bt;}))return;
+  if(bt&&signalKeys[signalKey(tk,type,bt,sigTf,dir)])return;
   if(!bt&&sigJournal.length&&now-sigJournal[0].t<5000&&sigJournal[0].tk===tk&&sigJournal[0].type===type&&Math.abs(sigJournal[0].price-price)<0.001)return;
   sigJournal.unshift({t:now,tk:tk,type:type,dir:dir,price:price,bt:bt||0,tf:sigTf});
-  if(sigJournal.length>2000)sigJournal.pop();
+  if(bt)signalKeys[signalKey(tk,type,bt,sigTf,dir)]=1;
+  if(sigJournal.length>SIG_JOURNAL_LIMIT)sigJournal.pop();
   try{localStorage.setItem('sigJournal',JSON.stringify(sigJournal));}catch(e){}
   renderJournal();
 }
+/* Восстановление прошлых сигналов по реальным свечам. Дата записи = дата свечи.
+   Минутные скачки и стопы не реконструируются: для них нужны реальные события терминала. */
+function addHistoricalSignal(tk,type,dir,price,bt,tfKey){
+  if(!bt||!Number.isFinite(bt)||bt*1000<historyClearedAt)return false;
+  const key=signalKey(tk,type,bt,tfKey,dir);
+  if(signalKeys[key])return false;
+  signalKeys[key]=1;
+  sigJournal.push({t:bt*1000,tk:tk,type:type,dir:dir,price:price,bt:bt,tf:tfKey,historical:1});
+  return true;
+}
+function finishHistoryBackfill(added){
+  if(!added)return;
+  saveSignalJournal();renderJournal();
+  if(document.getElementById('histOverlay').style.display==='flex')renderHistory();
+}
+function backfillTimeframe(tk,rows,tfKey,full){
+  const baseTf=tfKey==='ov4'?'4h':tfKey,c=CFG[baseTf];
+  if(!rows||!c||rows.length<65)return 0;
+  const now=Math.floor(Date.now()/1000);
+  const cutoff=Math.max(now-HISTORY_BACKFILL_DAYS*86400,Math.floor(historyClearedAt/1000));
+  if(rows[rows.length-1][0]<cutoff)return 0;
+  const cl=rows.map(function(r){return r[4];}),n=rows.length;
+  const fe=ema(cl,c.emas[0]),se=ema(cl,c.emas[1]),rv=rsi(cl,c.rsi);
+  const md=macdC(cl,c.macd[0],c.macd[1],c.macd[2]);
+  const ad=baseTf==='1d'?adxC(rows,14):null;
+  const bb=full&&c.bb?bollinger(cl,c.bb[0],c.bb[1]):null;
+  let added=0,prevBuy=false,prevOv=false;
+  function strategyAt(i){
+    let ok=fe[i]!==null&&se[i]!==null&&rv[i]!==null&&md.hist[i]!==null
+      &&cl[i]>fe[i]&&fe[i]>se[i]&&md.hist[i]>0&&rv[i]>=50&&rv[i]<=70;
+    if(ad)ok=ok&&ad.adx[i]!==null&&ad.adx[i]>20;
+    return ok;
+  }
+  function channelAt(i){return extChannel(rows.slice(0,i+1),c.channel.len,0);}
+  for(let i=1;i<n;i++){
+    const bt=rows[i][0],inside=bt>=cutoff;
+    const buy=strategyAt(i);
+    if(inside&&buy&&!prevBuy){
+      if(full){if(addHistoricalSignal(tk,'BUY',1,cl[i],bt,baseTf))added++;}
+      else if(tfKey!=='ov4'){if(addHistoricalSignal(tk,'SCR',1,cl[i],bt,tfKey))added++;}
+    }
+    prevBuy=buy;
+    let ch=null;
+    if(tfKey==='ov4')ch=channelAt(i);
+    if(tfKey==='ov4'){
+      let ov=false;
+      if(rv[i]!==null&&rv[i]<30&&ch){
+        const u=ch.up[ch.up.length-1],l=ch.lo[ch.lo.length-1];
+        ov=cl[i]<=l+(u-l)*0.25;
+      }
+      if(inside&&ov&&!prevOv&&addHistoricalSignal(tk,'ОВ',1,cl[i],bt,tfKey))added++;
+      prevOv=ov;
+    }
+    if(!full||!inside)continue;
+    if(bb&&bb.lower[i]!==null&&bb.lower[i-1]!==null){
+      if(cl[i]<bb.lower[i]&&cl[i-1]>=bb.lower[i-1]&&addHistoricalSignal(tk,'BB',1,cl[i],bt,baseTf))added++;
+      if(cl[i]>bb.upper[i]&&cl[i-1]<=bb.upper[i-1]&&addHistoricalSignal(tk,'BB',-1,cl[i],bt,baseTf))added++;
+    }
+    /* Канал строим только по предыдущим свечам и продлеваем на текущую:
+       иначе текущая свеча сама входит в границы и пробой невозможно восстановить. */
+    const bch=extChannel(rows.slice(0,i),c.channel.len,0);
+    if(bch){
+      const m=bch.up.length,u=bch.up[m-1]+bch.slope,l=bch.lo[m-1]+bch.slope;
+      if(cl[i]>u&&cl[i-1]<=u&&addHistoricalSignal(tk,'КАН',1,cl[i],bt,baseTf))added++;
+      if(cl[i]<l&&cl[i-1]>=l&&addHistoricalSignal(tk,'КАН',-1,cl[i],bt,baseTf))added++;
+    }
+    const o=rows[i][1],h=rows[i][2],l=rows[i][3],cc=rows[i][4];
+    const po=rows[i-1][1],pc=rows[i-1][4],rng=h-l,body=Math.abs(cc-o);
+    if(rng>0){
+      if(body/rng<=0.1&&addHistoricalSignal(tk,'D',0,cc,bt,baseTf))added++;
+      const ls=Math.min(o,cc)-l,us=h-Math.max(o,cc);
+      if(ls>=2*body&&us<=body*0.6){if(addHistoricalSignal(tk,'H',1,cc,bt,baseTf))added++;}
+      else if(us>=2*body&&ls<=body*0.6){if(addHistoricalSignal(tk,'IH',-1,cc,bt,baseTf))added++;}
+      if(cc>o&&pc<po&&cc>=po&&o<=pc){if(addHistoricalSignal(tk,'E',1,cc,bt,baseTf))added++;}
+      else if(cc<o&&pc>po&&cc<=po&&o>=pc){if(addHistoricalSignal(tk,'E',-1,cc,bt,baseTf))added++;}
+    }
+  }
+  if(full){
+    const k=3,pivH=[],pivL=[];
+    for(let i=k;i<n-k;i++){
+      let isH=true,isL=true;
+      for(let j=i-k;j<=i+k;j++){
+        if(j===i)continue;
+        if(rows[j][2]>=rows[i][2])isH=false;
+        if(rows[j][3]<=rows[i][3])isL=false;
+        if(!isH&&!isL)break;
+      }
+      if(isH)pivH.push(i);if(isL)pivL.push(i);
+    }
+    for(let q=1;q<pivH.length;q++){
+      const a=pivH[q-1],b=pivH[q];if(rows[b][0]<cutoff)continue;
+      const rsiDiv=rv[a]!==null&&rv[b]!==null&&rows[b][2]>rows[a][2]&&rv[b]<rv[a];
+      const macdDiv=md.line[a]!==null&&md.line[b]!==null&&rows[b][2]>rows[a][2]&&md.line[b]<md.line[a];
+      if((rsiDiv||macdDiv)&&addHistoricalSignal(tk,'DV',-1,cl[b],rows[b][0],baseTf))added++;
+    }
+    for(let q=1;q<pivL.length;q++){
+      const a=pivL[q-1],b=pivL[q];if(rows[b][0]<cutoff)continue;
+      const rsiDiv=rv[a]!==null&&rv[b]!==null&&rows[b][3]<rows[a][3]&&rv[b]>rv[a];
+      const macdDiv=md.line[a]!==null&&md.line[b]!==null&&rows[b][3]<rows[a][3]&&md.line[b]>md.line[a];
+      if((rsiDiv||macdDiv)&&addHistoricalSignal(tk,'DV',1,cl[b],rows[b][0],baseTf))added++;
+    }
+  }
+  return added;
+}
+function backfillAllForTicker(tk,data){
+  if(!tk||!data)return;
+  let added=0;
+  ['1h','4h','1d'].forEach(function(k){added+=backfillTimeframe(tk,data[k],k,true);});
+  finishHistoryBackfill(added);
+}
 function renderJournal(){
   const el=document.getElementById('sigLog');if(!el)return;
-  el.innerHTML=sigJournal.map(function(sg){
+  el.innerHTML=sigJournal.slice(0,100).map(function(sg){
     let res='';
     if(sg.tk===TICKER&&lastTickPrice){
       const r=(lastTickPrice-sg.price)/sg.price*(sg.dir||1)*100;
@@ -1174,6 +1299,7 @@ async function refresh(){
     if(added===0)zeroUpdates++;else zeroUpdates=0;
     cache={};
     build(tf,RAW[tf]);
+    backfillAllForTicker(t0,RAW);
     updateHeader();
     try{tick();}catch(e){}   /* сразу подтягиваем текущую цену и формирующуюся свечу (без ожидания) */
     renderPairs();
@@ -1225,6 +1351,7 @@ async function loadTicker(t){
     document.getElementById('tickerDrop').style.display='none';
     document.title=nm+' ('+t+') · MOEX — онлайн-график';
     build(tf,RAW[tf]);
+    backfillAllForTicker(t,RAW);
     updateHeader();
     try{tick();}catch(e){}   /* сразу подтягиваем текущую цену и формирующуюся свечу (без ожидания) */
     renderPairs();
@@ -1287,7 +1414,7 @@ async function scanStocks(){
   const btn=document.getElementById('scanBtn'),stat=document.getElementById('scanStat'),out=document.getElementById('scanList');
   btn.disabled=true;
   const list=(tickerList&&tickerList.length)?tickerList:FALLBACK_TICKERS.map(t=>[t,'']);
-  const found=[];
+  const found=[];let historyAdded=0;
   for(let i=0;i<list.length;i++){
     const t=list[i][0];
     stat.textContent='сканирую '+(i+1)+'/'+list.length+'…';
@@ -1306,6 +1433,7 @@ async function scanStocks(){
         if(rows4h.length<60)continue;
         c=CFG['4h'];
       }
+      historyAdded+=backfillTimeframe(t,rows4h,scanTf,false);
       const cl=rows4h.map(r=>r[4]);
       const fe=ema(cl,c.emas[0]),se=ema(cl,c.emas[1]);
       const f=fe[fe.length-1],sl=se[se.length-1];
@@ -1320,7 +1448,7 @@ async function scanStocks(){
           const ch=extChannel(rows4h,CFG['4h'].channel.len,0);
           if(ch){
             const u=ch.up[ch.up.length-1],l=ch.lo[ch.lo.length-1];
-            if(close<=l+(u-l)*0.25){lastPrices[t]=close;found.push({t:t,name:list[i][1]||tickerNames[t]||'',price:close,rsi:rvl,tp:(computeTP(rows4h)||{}).tp});}
+            if(close<=l+(u-l)*0.25){lastPrices[t]=close;found.push({t:t,name:list[i][1]||tickerNames[t]||'',price:close,bt:rows4h[rows4h.length-1][0],rsi:rvl,tp:(computeTP(rows4h)||{}).tp});}
           }
         }
       }else{
@@ -1330,13 +1458,14 @@ async function scanStocks(){
           const av=adxC(rows4h,14).adx[rows4h.length-1];
           ok=ok&&av!==null&&av>20;
         }
-        if(ok){lastPrices[t]=close;found.push({t:t,name:list[i][1]||tickerNames[t]||'',price:close,rsi:rvl,tp:(computeTP(rows4h)||{}).tp});}
+        if(ok){lastPrices[t]=close;found.push({t:t,name:list[i][1]||tickerNames[t]||'',price:close,bt:rows4h[rows4h.length-1][0],rsi:rvl,tp:(computeTP(rows4h)||{}).tp});}
       }
     }catch(e){}
     await new Promise(r=>setTimeout(r,140));   /* ~7 запросов/сек — бережно к бирже */
   }
   stat.textContent='найдено: '+found.length+' · '+new Date().toLocaleTimeString('ru-RU');
-  found.forEach(x=>logSignal(x.t,scanTf==='ov4'?'ОВ':'SCR',1,x.price,0,scanTf));
+  finishHistoryBackfill(historyAdded);
+  found.forEach(x=>logSignal(x.t,scanTf==='ov4'?'ОВ':'SCR',1,x.price,x.bt,scanTf));
   out.innerHTML=found.map(x=>'<div class="scan-item" data-t="'+x.t+'"><b>'+x.t+'</b><span>'+(x.name||'')+'</span><i>'+fmt.format(x.price)+' \u20bd \u00b7 RSI '+x.rsi.toFixed(0)+(x.tp?' \u00b7 TP '+fmt.format(x.tp):'')+'</i></div>').join('')
     ||'<div class="scan-item"><span>\u0441\u0438\u0433\u043d\u0430\u043b\u043e\u0432 \u043d\u0435\u0442</span></div>';
   btn.disabled=false;scanning=false;
@@ -1352,19 +1481,28 @@ const pairLastP=[null,null,null], pairArmed=[true,true,true];
 function loadPairs(){try{const a=JSON.parse(localStorage.getItem('pairs')||'null');if(Array.isArray(a))a.slice(0,3).forEach(function(x,i){if(x)pairs[i]={tk:x.tk||'MTSS',s:'',p:x.p||'',f:x.f||'',on:x.on!==false};});}catch(e){}}
 function savePairs(){try{localStorage.setItem('pairs',JSON.stringify(pairs));}catch(e){}}
 /* цена акции для пары: запрашиваем раз, если ещё неизвестна */
-async function refreshPairPrice(tk,force){
+async function refreshPairPrice(tk,force,directOnly){
   if(!tk)return;
   if(!force&&lastPrices[tk]!==undefined)return;
   /* 1. прямой запрос к MOEX — самые свежие данные */
   try{
     const url='https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities/'+tk+'.json?iss.only=marketdata&_='+Date.now();
-    const j=await fetchJson(url);
+    let j;
+    if(directOnly){
+      const ctl=new AbortController(),timer=setTimeout(function(){ctl.abort();},8000);
+      try{
+        const r=await fetch(url,{signal:ctl.signal,cache:'no-store'});
+        if(!r.ok)throw new Error('HTTP '+r.status);
+        j=await r.json();
+      }finally{clearTimeout(timer);}
+    }else j=await fetchJson(url);
     const md=j.marketdata,cols=md.columns,iL=cols.indexOf('LAST');
     if(md.data.length){
       const v=+md.data[0][iL];
-      if(Number.isFinite(v)&&v>0){lastPrices[tk]=v;return;}
+      if(Number.isFinite(v)&&v>0){lastPrices[tk]=v;return true;}
     }
   }catch(e){}
+  if(directOnly)return false;
   /* 2. резерв: цены из репозитория (если workflow их скачал) */
   try{
     const r0=await fetch(DATA_BASE+'last.json?_='+Date.now(),{cache:'no-store'});
@@ -1372,9 +1510,10 @@ async function refreshPairPrice(tk,force){
       const lj=await r0.json();
       const c0=lj.marketdata.columns,iS=c0.indexOf('SECID'),iL=c0.indexOf('LAST');
       const row=lj.marketdata.data.find(function(x){return x[iS]===tk;});
-      if(row&&+row[iL]>0)lastPrices[tk]=+row[iL];
+      if(row&&+row[iL]>0){lastPrices[tk]=+row[iL];return true;}
     }
   }catch(e0){}
+  return false;
 }
 function pairListHTML(i){
   const q=(pairs[i].s||'').trim().toLowerCase();
@@ -1686,7 +1825,10 @@ function renderHistory(){
     if(F.res==='dn'&&!(r!==null&&r<0))return false;
     return true;
   });
-  document.getElementById('histMeta').textContent='Всего записей: '+sigJournal.length+' · показано: '+list.length+' · фильтры по каждому столбцу — под заголовками';
+  document.getElementById('histMeta').textContent='Всего записей: '+sigJournal.length+' · показано: '+list.length
+    +' · архив по свечам: '+HISTORY_BACKFILL_DAYS+' дней'
+    +(historyPricesAt?' · цены обновлены '+new Date(historyPricesAt).toLocaleTimeString('ru-RU'):'')
+    +' · фильтры по каждому столбцу — под заголовками';
   const rows=list.map(function(sg){
     const d=new Date(sg.t);
     const isBuy=sg.type==='BUY';
@@ -1710,7 +1852,12 @@ function renderHistory(){
   document.getElementById('histTbody').innerHTML=
     rows||'<tr><td colspan="11" style="text-align:center;color:#5b6472;padding:30px;">Ничего не найдено — измените фильтры</td></tr>';
 }
-function openHistory(){renderHistory();document.getElementById('histOverlay').style.display='flex';}
+function openHistory(){
+  backfillAllForTicker(TICKER,RAW);
+  renderHistory();document.getElementById('histOverlay').style.display='flex';
+  refreshPairsPrices();
+  if(!window._historyScanRequested){window._historyScanRequested=true;setTimeout(scanStocks,0);}
+}
 function closeHistory(){document.getElementById('histOverlay').style.display='none';}
 document.getElementById('histBtn').addEventListener('click',openHistory);
 document.getElementById('histClose').addEventListener('click',closeHistory);
@@ -1728,8 +1875,8 @@ document.getElementById('histReset').addEventListener('click',function(){
 });
 document.getElementById('histClear').addEventListener('click',function(){
   if(!confirm('Удалить всю историю сигналов?'))return;
-  sigJournal.length=0;
-  try{localStorage.setItem('sigJournal','[]');}catch(e){}
+  sigJournal.length=0;historyClearedAt=Date.now();rebuildSignalKeys();
+  try{localStorage.setItem('sigJournal','[]');localStorage.setItem('historyClearedAt',String(historyClearedAt));}catch(e){}
   renderHistory();renderJournal();
 });
 document.getElementById('histCsv').addEventListener('click',function(){
@@ -1747,21 +1894,51 @@ document.getElementById('histCsv').addEventListener('click',function(){
   setTimeout(function(){URL.revokeObjectURL(a.href);},3000);
 });
 
-/* ---------- автообновление цен позиций и пар (каждые 60 с) ---------- */
+/* ---------- автообновление цен позиций, пар и всей истории (каждые 60 с) ---------- */
+async function refreshHistoryPrices(need){
+  const tks=Object.keys(need);if(!tks.length)return;
+  let updated=false;const received={};
+  function applyMarketdata(md,onlyWanted){
+    if(!md||!md.columns||!md.data)return 0;
+    const iS=md.columns.indexOf('SECID'),iL=md.columns.indexOf('LAST');let count=0;
+    if(iS<0||iL<0)return 0;
+    md.data.forEach(function(row){
+      const tk=row[iS],v=+row[iL];
+      if((!onlyWanted||need[tk])&&Number.isFinite(v)&&v>0){lastPrices[tk]=v;received[tk]=1;count++;}
+    });
+    return count;
+  }
+  /* Основной канал: весь TQBR одним запросом, включая акции из старых записей. */
+  try{
+    const url='https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities.json?iss.only=marketdata&marketdata.columns=SECID,LAST&_='+Date.now();
+    const ctl=new AbortController(),timer=setTimeout(function(){ctl.abort();},12000);
+    let r;try{r=await fetch(url,{signal:ctl.signal,cache:'no-store'});}finally{clearTimeout(timer);}
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    const j=await r.json();if(applyMarketdata(j.marketdata,true)>0)updated=true;
+  }catch(e){}
+  /* Резерв: файл GitHub Actions также применяется ко всей истории сразу. */
+  try{
+    const r=await fetch(DATA_BASE+'last.json?_='+Date.now(),{cache:'no-store'});
+    if(r.ok){const j=await r.json();if(applyMarketdata(j.marketdata,false)>0)updated=true;}
+  }catch(e){}
+  /* Если общий канал недоступен — прямые одиночные запросы небольшими группами. */
+  const missing=tks.filter(function(tk){return !received[tk];});
+  for(let i=0;i<missing.length;i+=6){
+    const results=await Promise.all(missing.slice(i,i+6).map(function(tk){
+      return refreshPairPrice(tk,true,true).catch(function(){return false;});
+    }));
+    if(results.some(Boolean))updated=true;
+  }
+  if(updated)historyPricesAt=Date.now();
+}
 async function refreshPairsPrices(){
   const need={};
   positions.forEach(function(p){if(p.on)need[p.tk]=1;});
   pairs.forEach(function(p){if(p.on)need[p.tk]=1;});
   need[TICKER]=1;
-  /* акции из истории сигналов — чтобы «Результат сейчас» обновлялся */
-  sigJournal.slice(0,120).forEach(function(sg){need[sg.tk]=1;});
-  const tks=Object.keys(need);
-  if(!tks.length)return;
-  /* ВАЖНО: обновляем каждую акцию принудительно, а не только неизвестные —
-     иначе цена запоминалась один раз и не менялась до перезагрузки */
-  await Promise.all(tks.map(function(tk){
-    return refreshPairPrice(tk,true).catch(function(){});
-  }));
+  /* Все акции архива, а не только последние 120 записей. */
+  sigJournal.forEach(function(sg){need[sg.tk]=1;});
+  await refreshHistoryPrices(need);
   updatePositions();
   updatePairs();
   renderJournal();
@@ -1796,6 +1973,9 @@ loadPairs();
 renderPairs();
 wirePairs();
 pairs.forEach(function(p){refreshPairPrice(p.tk);});
+try{sigJournal=JSON.parse(localStorage.getItem('sigJournal')||'[]');}catch(e){sigJournal=[];}
+rebuildSignalKeys();
+backfillAllForTicker(TICKER,RAW);
 try{
 updateHeader();
 build(tf,RAW[tf]);
@@ -1816,7 +1996,6 @@ document.getElementById('channelBtn').addEventListener('click',function(){
   updateChannel();
   saveUIState();
 });
-try{sigJournal=JSON.parse(localStorage.getItem('sigJournal')||'[]');}catch(e){sigJournal=[];}
 renderJournal();
 loadTickerList();
 document.getElementById('jumpPct').addEventListener('input',saveUIState);
