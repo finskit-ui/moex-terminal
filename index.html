@@ -326,7 +326,7 @@
           <th><input data-f="time" placeholder="чч:мм"></th>
           <th><input data-f="tk" placeholder="MTSS"></th>
           <th><input data-f="comp" placeholder="название"></th>
-          <th><select data-f="type"><option value="">Все</option><option>BUY</option><option>BB</option><option>КАН</option><option>SCR</option><option>ОВ</option><option>СКАЧОК</option><option>СТОП</option><option>H</option><option>IH</option><option>E</option><option>D</option><option>DV</option></select></th>
+          <th><select data-f="type"><option value="">Все</option><option value="BUY">BUY ▲</option><option value="BB">BB ▲/▼</option><option value="КАН">КАН ▲/▼</option><option value="SCR">SCR ▲</option><option value="ОВ">ОВ ▲</option><option value="СКАЧОК">СКАЧОК ▲/▼</option><option value="СТОП">СТОП ▼</option><option value="H">H ▲</option><option value="IH">IH ▼</option><option value="E">E ▲/▼</option><option value="D">D ▲/▼</option><option value="DV">DV ▲/▼</option></select></th>
           <th><input data-f="abbr" placeholder="обозначение"></th>
           <th><select data-f="tf"><option value="">Все</option><option value="1h">1 час</option><option value="4h">4 часа</option><option value="1d">1 день</option><option value="ov4">Перепрод. (4ч)</option></select></th>
           <th><input data-f="descr" placeholder="текст"></th>
@@ -711,7 +711,10 @@ function backfillTimeframe(tk,rows,tfKey,full){
     const o=rows[i][1],h=rows[i][2],l=rows[i][3],cc=rows[i][4];
     const po=rows[i-1][1],pc=rows[i-1][4],rng=h-l,body=Math.abs(cc-o);
     if(rng>0){
-      if(body/rng<=0.1&&addHistoricalSignal(tk,'D',0,cc,bt,baseTf))added++;
+      if(body/rng<=0.1){
+        const dd=cc>pc?1:cc<pc?-1:(cc>=o?1:-1);
+        if(addHistoricalSignal(tk,'D',dd,cc,bt,baseTf))added++;
+      }
       const ls=Math.min(o,cc)-l,us=h-Math.max(o,cc);
       if(ls>=2*body&&us<=body*0.6){if(addHistoricalSignal(tk,'H',1,cc,bt,baseTf))added++;}
       else if(us>=2*body&&ls<=body*0.6){if(addHistoricalSignal(tk,'IH',-1,cc,bt,baseTf))added++;}
@@ -827,9 +830,10 @@ function updateMarkers(){
   }
   /* все сигналы последней свечи — в историю (один раз на свечу) */
   const lastBarT=rows[rows.length-1][0],lastBarC=rows[rows.length-1][4];
+  const dojiDir=cl[cl.length-1]>=cl[cl.length-2]?1:-1;
   marks.forEach(function(mk){
     if(mk.time===lastBarT&&mk.text){
-      logSignal(TICKER,mk.text,mk.position==='belowBar'?1:(mk.text==='D'?0:-1),lastBarC,lastBarT+mk.text.charCodeAt(0)/1000);
+      logSignal(TICKER,mk.text,mk.text==='D'?dojiDir:(mk.position==='belowBar'?1:-1),lastBarC,lastBarT+mk.text.charCodeAt(0)/1000);
     }
   });
   if(bbMarkers)bbMarkers.setMarkers(marks);
@@ -1800,7 +1804,7 @@ function renderHistory(){
   document.querySelectorAll('#histTable thead [data-f]').forEach(function(el){F[el.dataset.f]=(el.value||'').trim();});
   const ABBR={'BUY':'Покупка по стратегии','BB':'Полосы Боллинджера','КАН':'Трендовый канал','SCR':'Скринер акций','ОВ':'Перепроданность','СКАЧОК':'Скачок цены','СТОП':'Трейлинг-стоп','H':'Молот','IH':'Перевёрнутый молот','E':'Поглощение','D':'Доджи','DV':'Дивергенция'};
   const NAMES_RU={'MTSS':'МТС','SBER':'Сбербанк','LKOH':'Лукойл','GAZP':'Газпром','YDEX':'Яндекс','DOMRF':'ДОМ.РФ','BANEP':'Башнефть (прив.)','LSRG':'Группа ЛСР','KLSB':'Калужская сбытовая компания','ROSN':'Роснефть','TATN':'Татнефть','NVTK':'Новатэк','GMKN':'Норникель','PLZL':'Полюс','MGNT':'Магнит','VTBR':'ВТБ','ALRS':'АЛРОСА','MOEX':'Московская биржа'};
-  const DESCR={'BUY':'Тренд + трейлинг 2.0: цена > EMA20 > EMA50, MACD > 0, RSI 50–70; на 1д + ADX > 20. Стоп 2×ATR, выход — трейлинг 3×ATR','BB':'Выход цены за полосу Боллинджера (20/2)','КАН':'Пробитие верхней или нижней границы трендового канала','SCR':'Скринер покупки: все условия стратегии на ТФ 4ч/1д','ОВ':'Перепроданность: RSI < 30 и цена в нижней четверти канала','СКАЧОК':'Резкое изменение цены примерно за 1 минуту','СТОП':'Касание трейлинг-стопа — сигнал зафиксировать прибыль','H':'Свечной паттерн «Молот» — возможен разворот вверх','IH':'Свечной паттерн «Перевёрнутый молот»','E':'Свечной паттерн «Поглощение» — смена направления','D':'Доджи — неопределённость рынка','DV':'Дивергенция RSI/MACD'};
+  const DESCR={'BUY':'Тренд + трейлинг 2.0: цена > EMA20 > EMA50, MACD > 0, RSI 50–70; на 1д + ADX > 20. Стоп 2×ATR, выход — трейлинг 3×ATR','BB':'Выход цены за полосу Боллинджера (20/2)','КАН':'Пробитие верхней или нижней границы трендового канала','SCR':'Скринер покупки: все условия стратегии на ТФ 4ч/1д','ОВ':'Перепроданность: RSI < 30 и цена в нижней четверти канала','СКАЧОК':'Резкое изменение цены примерно за 1 минуту','СТОП':'Касание трейлинг-стопа — сигнал зафиксировать прибыль','H':'Свечной паттерн «Молот» — возможен разворот вверх','IH':'Свечной паттерн «Перевёрнутый молот»','E':'Свечной паттерн «Поглощение» — смена направления','D':'Доджи — неопределённость рынка; стрелка показывает закрытие относительно предыдущей свечи','DV':'Дивергенция RSI/MACD'};
   const TFN={'1h':'1 час','4h':'4 часа','1d':'1 день','ov4':'4 часа'};
   const low=function(x){return String(x).toLowerCase();};
   const has=function(val,f){return !f||low(val).indexOf(low(f))>=0;};
@@ -1832,7 +1836,8 @@ function renderHistory(){
   const rows=list.map(function(sg){
     const d=new Date(sg.t);
     const isBuy=sg.type==='BUY';
-    const dir=sg.dir>0?'<span style="color:#34d399">&#9650; вверх</span>':sg.dir<0?'<span style="color:#f87171">&#9660; вниз</span>':'—';
+    const arrow=sg.dir>0?'<span style="color:#34d399">&#9650;</span>':sg.dir<0?'<span style="color:#f87171">&#9660;</span>':'';
+    const dir=sg.dir>0?arrow+' вверх':sg.dir<0?arrow+' вниз':'—';
     const comp=tickerNames[sg.tk]||NAMES_RU[sg.tk]||'';
     let res='—',resCls='';
     const lp=lastPrices[sg.tk]||(sg.tk===TICKER?lastTickPrice:null);
@@ -1843,7 +1848,7 @@ function renderHistory(){
     }
     return '<tr'+(isBuy?' class="hist-buy"':'')+'><td>'+d.toLocaleDateString('ru-RU')+'</td><td>'+d.toLocaleTimeString('ru-RU')+'</td>'
       +'<td><b>'+sg.tk+'</b></td><td class="sigComp">'+comp+'</td>'
-      +'<td>'+(isBuy?'<span class="sigBuy">BUY</span>':sg.type)+'</td>'
+      +'<td>'+(isBuy?'<span class="sigBuy">BUY</span>':sg.type)+(arrow?' '+arrow:'')+'</td>'
       +'<td class="sigAbbr">'+(ABBR[sg.type]||sg.type)+'</td>'
       +'<td class="sigTf">'+(TFN[sg.tf]||'—')+'</td>'
       +'<td class="sigDesc">'+(DESCR[sg.type]||sg.type)+'</td><td>'+dir+'</td>'
@@ -1880,7 +1885,7 @@ document.getElementById('histClear').addEventListener('click',function(){
   renderHistory();renderJournal();
 });
 document.getElementById('histCsv').addEventListener('click',function(){
-  const DESCR_CSV={'BUY':'Тренд+трейлинг 2.0: EMA+MACD+RSI (+ADX на 1д)','BB':'Выход за полосу Боллинджера','КАН':'Пробитие границы канала','SCR':'Скринер: все условия покупки','ОВ':'Перепроданность RSI<30','СКАЧОК':'Резкий скачок цены','СТОП':'Срабатывание трейлинг-стопа','H':'Молот','IH':'Перевёрнутый молот','E':'Поглощение','D':'Доджи','DV':'Дивергенция RSI/MACD'};
+  const DESCR_CSV={'BUY':'Тренд+трейлинг 2.0: EMA+MACD+RSI (+ADX на 1д)','BB':'Выход за полосу Боллинджера','КАН':'Пробитие границы канала','SCR':'Скринер: все условия покупки','ОВ':'Перепроданность RSI<30','СКАЧОК':'Резкий скачок цены','СТОП':'Срабатывание трейлинг-стопа','H':'Молот','IH':'Перевёрнутый молот','E':'Поглощение','D':'Доджи (стрелка — к предыдущему закрытию)','DV':'Дивергенция RSI/MACD'};
   const NAMES_CSV={'MTSS':'МТС','SBER':'Сбербанк','LKOH':'Лукойл','GAZP':'Газпром','YDEX':'Яндекс','DOMRF':'ДОМ.РФ','BANEP':'Башнефть (прив.)','LSRG':'Группа ЛСР','KLSB':'Калужская сбытовая компания'};
   const lines=['Дата;Время;Акция;Компания;Сигнал;Таймфрейм;Расшифровка;Направление;Цена'];
   sigJournal.forEach(function(sg){
@@ -1974,6 +1979,8 @@ renderPairs();
 wirePairs();
 pairs.forEach(function(p){refreshPairPrice(p.tk);});
 try{sigJournal=JSON.parse(localStorage.getItem('sigJournal')||'[]');}catch(e){sigJournal=[];}
+/* миграция: нейтральные доджи пересоздаются с направлением к предыдущему закрытию */
+sigJournal=sigJournal.filter(function(sg){return !(sg.type==='D'&&!sg.dir);});
 rebuildSignalKeys();
 backfillAllForTicker(TICKER,RAW);
 try{
