@@ -107,6 +107,9 @@
   #signalPanel { overflow-y:auto; overflow-x:hidden; min-width:0; padding:16px; background:#0c1220; border-left:1px solid #1a2540; }
   #signalPanel *,#scanList,.scan-item { min-width:0; }
   .scan-item i { max-width:100%; overflow-wrap:anywhere; }
+  .strategy-buttons { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; margin-top:10px; }
+  #btBtn,#histBtn { display:block; width:100%; min-height:34px; padding:7px 10px; background:#1a2030; border:1px solid #2962ff; color:#7dd3fc; border-radius:6px; font:600 12px/1.4 inherit; cursor:pointer; text-align:center; }
+  #btBtn:hover,#histBtn:hover { background:#242c40; color:#bae6fd; }
   .panel-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }
   .panel-title { font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:#9aa4b8; }
   #signalTf { font-size:11px; color:#22d3ee; font-variant-numeric:tabular-nums; }
@@ -293,12 +296,11 @@
       <span id="scanStat"></span>
     </div>
     <div id="scanList"></div>
-    <div style="margin-top:10px;">
-      <button id="btBtn" type="button" style="width:100%;background:#1a2030;border:1px solid #2962ff;color:#7dd3fc;border-radius:6px;padding:7px 10px;font-size:12px;cursor:pointer;">Бэктест стратегии (EMA+MACD+RSI+ADX, трейлинг)</button>
-
+    <div class="strategy-buttons">
+      <button id="btBtn" type="button">Бэктест стратегии (EMA+MACD+RSI+ADX, трейлинг)</button>
+      <button id="histBtn" type="button">История сигналов</button>
     </div>
-    <div class="panel-title" style="margin:12px 0 2px;display:flex;align-items:center;justify-content:space-between;gap:8px;">Журнал сигналов
-      <button id="histBtn" type="button" style="background:#1a2030;border:1px solid #2a2e39;color:#d1d4dc;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;">История сигналов</button></div>
+    <div class="panel-title" style="margin:12px 0 2px">Журнал сигналов · последние 5</div>
     <div id="sigLog"></div>
     <div class="stop-note">Стоп: 2×ATR от цены входа; выход — трейлинг 3×ATR от максимума 22 свечей. Сигнал рассчитывается по текущей свече и может измениться до её закрытия. Это технический ориентир, а не инвестиционная рекомендация.</div>
     <span id="signalUpdated"></span>
@@ -763,7 +765,7 @@ function backfillAllForTicker(tk,data){
 }
 function renderJournal(){
   const el=document.getElementById('sigLog');if(!el)return;
-  el.innerHTML=sigJournal.slice(0,100).map(function(sg){
+  el.innerHTML=sigJournal.slice(0,5).map(function(sg){
     let res='';
     if(sg.tk===TICKER&&lastTickPrice){
       const r=(lastTickPrice-sg.price)/sg.price*(sg.dir||1)*100;
