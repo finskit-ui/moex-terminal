@@ -41,7 +41,7 @@
   #refreshBtn:disabled { opacity:.55; cursor:wait; }
   #notifyBtn.enabled { color:#34d399; border-color:#27644f; }
   #channelBtn.on,#bbBtn.on { color:#34d399; border-color:#27644f; }
-  #workspace { flex:1; min-height:0; display:grid; grid-template-columns:auto minmax(0,1fr) 300px; }
+  #workspace { flex:1; min-height:0; display:grid; grid-template-columns:auto minmax(0,1fr) 400px; }
   #indicatorPanel { overflow-y:auto; padding:14px; background:#0c1220; border-right:1px solid #1a2540; position:relative; width:320px; }
   #leftResize { position:absolute; top:0; right:-4px; width:9px; height:100%; cursor:col-resize; z-index:15; }
   #leftResize:hover { background:rgba(41,98,255,.25); }
@@ -87,7 +87,7 @@
   .pos-del { background:transparent; border:1px solid #2a2e39; border-radius:6px; color:#787b86; cursor:pointer; font:600 11px inherit; padding:3px 7px; }
   .pos-del:hover { color:#f87171; border-color:#7f2d3a; }
   #scanBtn:disabled { opacity:.55; cursor:wait; }
-  .scan-head { display:flex; align-items:center; gap:8px; padding:4px 0 6px; }
+  .scan-head { display:flex; align-items:center; gap:8px; padding:4px 0 6px; flex-wrap:wrap; min-width:0; }
   .scan-tf { display:flex; background:#131722; border-radius:6px; padding:2px; }
   .scan-tf button { background:transparent; color:#787b86; border:none; padding:3px 10px; border-radius:4px; cursor:pointer; font:600 11px inherit; }
   .scan-tf button.active { background:#2a2e39; color:#fff; }
@@ -104,7 +104,9 @@
   .log-row i { font-style:normal; font-weight:700; min-width:56px; text-align:right; }
   .log-row i.up { color:#34d399; } .log-row i.dn { color:#f87171; }
   #chart { min-width:0; min-height:0; }
-  #signalPanel { overflow-y:auto; padding:16px; background:#0c1220; border-left:1px solid #1a2540; }
+  #signalPanel { overflow-y:auto; overflow-x:hidden; min-width:0; padding:16px; background:#0c1220; border-left:1px solid #1a2540; }
+  #signalPanel *,#scanList,.scan-item { min-width:0; }
+  .scan-item i { max-width:100%; overflow-wrap:anywhere; }
   .panel-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }
   .panel-title { font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:#9aa4b8; }
   #signalTf { font-size:11px; color:#22d3ee; font-variant-numeric:tabular-nums; }
@@ -139,9 +141,11 @@
     button, #notifyBtn, .tf-group button { min-height:44px; }
     .tf-group { margin-left:0; }
     #notifyBtn { order:3; }
-    #workspace { grid-template-columns:1fr; grid-template-rows:minmax(560px,65dvh) auto; }
-    #signalPanel { border-left:0; border-top:1px solid #1a2540; }
-    #indicatorPanel { display:none; }
+    #workspace { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(560px,65dvh) auto auto; }
+    #chart { order:1; }
+    #signalPanel { order:2; border-left:0; border-top:1px solid #1a2540; }
+    #indicatorPanel { order:3; display:block; width:100%; border-right:0; border-top:1px solid #1a2540; overflow:visible; }
+    #leftResize { display:none; }
     footer { flex-direction:column; }
   }
   @media (prefers-reduced-motion:reduce) { * { transition:none!important; } }
@@ -252,10 +256,15 @@
 </header>
 <div id="legend">Наведите курсор на график…</div>
 <div id="workspace">
-  <aside id="indicatorPanel" aria-label="Акции и прогнозные цены">
+  <aside id="indicatorPanel" aria-label="Акции, прогнозные цены и мои позиции">
     <div class="ind-block">
       <div class="ind-title">Акция + прогнозная цена</div>
       <div class="pairs-grid" id="pairsGrid"></div>
+    </div>
+    <div class="ind-block">
+      <div class="panel-title" style="margin:12px 0 2px">Мои позиции</div>
+      <div id="posCards"></div>
+      <button id="posAddBtn" type="button" title="Добавить позицию (максимум 4)">+ Добавить позицию</button>
     </div>
     <div id="leftResize" title="Потяните, чтобы изменить ширину столбца"></div>
   </aside>
@@ -273,9 +282,6 @@
       <div><div class="metric-label">ATR (14)</div><div class="metric-value" id="atrValue">—</div></div>
     </div>
     <ul id="conditions"></ul>
-    <div class="panel-title" style="margin:12px 0 2px">Мои позиции</div>
-    <div id="posCards"></div>
-    <button id="posAddBtn" type="button" title="Добавить позицию (максимум 4)">+ Добавить позицию</button>
     <div class="panel-title" style="margin:12px 0 2px">Скринер покупки</div>
     <div class="scan-head">
       <button id="scanBtn" type="button" title="Проверить все акции по условиям сигнала">Сканировать</button>
