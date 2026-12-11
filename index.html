@@ -179,6 +179,9 @@
 #histTable tr.hist-buy td{background:rgba(242,193,78,.08);}
 #histTable tr.hist-buy td.sigDesc{color:#e8d9b0;}
 .sigBuy{display:inline-block;background:#f2c14e;color:#131722;border-radius:4px;padding:2px 8px;font-weight:700;box-shadow:0 0 10px rgba(242,193,78,.45);}
+.sigS2{display:inline-block;background:#67e8f9;color:#10202a;border-radius:4px;padding:2px 7px;font-weight:800;white-space:nowrap;box-shadow:0 0 10px rgba(103,232,249,.25);}
+#histTable tr.hist-s2 td{background:rgba(103,232,249,.055);}
+#histTable tr.hist-s2 td.sigDesc{color:#b8eaf2;}
 
 #histTable td.sigComp{white-space:normal;min-width:120px;max-width:200px;font-size:11px;color:#aab2c5;}
 
@@ -201,7 +204,7 @@
 /* компактная история: окно по ширине столбцов, без горизонтального бегунка */
 #histOverlay{padding:10px;}
 #histWin{width:fit-content;max-width:99vw;height:94vh;}
-#histScroll{overflow-x:hidden;}
+#histScroll{overflow-x:auto;}
 #histTable{width:auto;table-layout:auto;font-size:11px;}
 #histTable th{padding:6px 6px;font-size:10px;white-space:normal;line-height:1.25;}
 #histTable td{padding:4px 6px;white-space:normal;line-height:1.3;}
@@ -378,18 +381,20 @@
     <div id="histMeta"></div>
     <div id="histScroll"><table id="histTable">
       <thead>
-        <tr><th>Дата</th><th>Время (мск)</th><th>Акция</th><th>Компания</th><th>Сигнал</th><th>Обозначение</th><th>Таймфрейм</th><th>Расшифровка</th><th>Направление</th><th>Цена, ₽</th><th>Результат сейчас</th></tr>
+        <tr><th>Дата</th><th>Время (мск)</th><th>Акция</th><th>Компания</th><th>Сигнал</th><th>Обозначение</th><th>Таймфрейм</th><th>Расшифровка</th><th>Направление</th><th>Цена входа, ₽</th><th>Стоп-лосс, ₽</th><th>Тейк-профит, ₽</th><th>Результат сейчас</th></tr>
         <tr class="histFilters">
           <th><input data-f="date" placeholder="дд.мм.гггг"></th>
           <th><input data-f="time" placeholder="чч:мм"></th>
           <th><input data-f="tk" placeholder="MTSS"></th>
           <th><input data-f="comp" placeholder="название"></th>
-          <th><select data-f="type"><option value="">Все</option><option value="BUY">BUY</option><option value="BB">BB</option><option value="КАН">КАН</option><option value="SCR">SCR</option><option value="ОВ">ОВ</option><option value="СКАЧОК">СКАЧОК</option><option value="СТОП">СТОП</option><option value="H">H</option><option value="IH">IH</option><option value="E">E</option><option value="D">D</option><option value="DV">DV</option></select></th>
+          <th><select data-f="type"><option value="">Все</option><option value="BUY">BUY</option><option value="S2">СТРАТЕГИЯ-2</option><option value="BB">BB</option><option value="КАН">КАН</option><option value="SCR">SCR</option><option value="ОВ">ОВ</option><option value="СКАЧОК">СКАЧОК</option><option value="СТОП">СТОП</option><option value="H">H</option><option value="IH">IH</option><option value="E">E</option><option value="D">D</option><option value="DV">DV</option></select></th>
           <th><input data-f="abbr" placeholder="обозначение"></th>
           <th><select data-f="tf"><option value="">Все</option><option value="1h">1 час</option><option value="4h">4 часа</option><option value="1d">1 день</option><option value="ov4">Перепрод. (4ч)</option></select></th>
           <th><input data-f="descr" placeholder="текст"></th>
           <th><select data-f="dir"><option value="">Все</option><option value="1">Вверх</option><option value="-1">Вниз</option><option value="0">Нейтр.</option></select></th>
-          <th><input data-f="price" placeholder="цена"></th>
+          <th><input data-f="price" placeholder="вход"></th>
+          <th><input data-f="stop" placeholder="стоп"></th>
+          <th><input data-f="tp" placeholder="тейк"></th>
           <th><select data-f="res"><option value="">Все</option><option value="up">Плюс</option><option value="dn">Минус</option></select></th>
         </tr>
       </thead>
@@ -561,9 +566,56 @@ function notifyBuy(tfKey,s){
   delete trailStops[TICKER];delete stopAlerted[TICKER];
   try{localStorage.setItem('trailStops',JSON.stringify(trailStops));}catch(e){}
   updateStopLine();
-  const toast=document.getElementById('toast');document.getElementById('toastText').textContent=text;toast.classList.add('show');
+  const toast=document.getElementById('toast');toast.querySelector('strong').textContent='Сигнал на покупку';document.getElementById('toastText').textContent=text;toast.classList.add('show');
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('show'),10000);
   if('Notification' in window&&Notification.permission==='granted')new Notification(TICKER+' · сигнал на покупку',{body:text,tag:'mtss-buy-'+key});
+}
+
+/* ---------- Стратегия-2: альтернативный информационный сигнал на 1д ----------
+   Пробой BB(20;2) + рост средней за 3 бара + расширение полос + RSI 50–80.
+   Вход — открытие следующей дневной свечи, стоп — средняя BB сигнальной свечи, TP = 2R.
+   Основная стратегия, её трейлинг-стоп и скринер этим блоком не изменяются. */
+const S2_MIN_TARGET=100;
+let s2AlertKeys={};
+try{s2AlertKeys=JSON.parse(localStorage.getItem('s2AlertKeys')||'{}')||{};}catch(e){s2AlertKeys={};}
+function strategy2Indicators(rows){
+  const cl=rows.map(function(r){return r[4];});
+  return{cl:cl,bb:bollinger(cl,20,2),rsi:rsi(cl,14)};
+}
+function strategy2At(rows,i,ind){
+  if(!rows||!ind||i<20||i+1>=rows.length)return null;
+  const cl=ind.cl,bb=ind.bb,rv=ind.rsi[i];
+  if(bb.upper[i]===null||bb.upper[i-1]===null||bb.lower[i]===null||bb.lower[i-1]===null
+     ||bb.basis[i]===null||bb.basis[i-3]===null||rv===null)return null;
+  const width=bb.upper[i]-bb.lower[i],prevWidth=bb.upper[i-1]-bb.lower[i-1];
+  const ok=cl[i]>bb.upper[i]&&cl[i-1]<=bb.upper[i-1]
+    &&bb.basis[i]>bb.basis[i-3]&&width>prevWidth&&rv>=50&&rv<=80;
+  if(!ok)return null;
+  const entry=rows[i+1][1],stop=bb.basis[i],risk=entry-stop,tp=entry+2*risk;
+  if(!(risk>0)||!(risk/entry<0.15)||tp-entry<S2_MIN_TARGET)return null;
+  return{entry:entry,stop:stop,tp:tp,risk:risk,rsi:rv,bt:rows[i+1][0],signalBt:rows[i][0]};
+}
+function moscowDay(ts){return new Date(ts*1000).toLocaleDateString('ru-RU',{timeZone:'Europe/Moscow'});}
+function notifyStrategy2(rows){
+  if(!rows||rows.length<25)return;
+  /* Последняя дневная свеча — свеча входа; условия рассчитаны по предыдущей закрытой. */
+  const s=strategy2At(rows,rows.length-2,strategy2Indicators(rows));if(!s)return;
+  /* Не оповещать о старой встроенной свече при первом открытии страницы. */
+  if(moscowDay(rows[rows.length-1][0])!==moscowDay(Date.now()/1000))return;
+  const alertKey=TICKER+':'+s.bt;if(s2AlertKeys[alertKey])return;
+  s2AlertKeys[alertKey]=Date.now();
+  const alertIds=Object.keys(s2AlertKeys);
+  if(alertIds.length>200)alertIds.sort(function(a,b){return s2AlertKeys[a]-s2AlertKeys[b];}).slice(0,alertIds.length-200).forEach(function(k){delete s2AlertKeys[k];});
+  try{localStorage.setItem('s2AlertKeys',JSON.stringify(s2AlertKeys));}catch(e){}
+  logSignal(TICKER,'S2',1,s.entry,s.bt,'1d',{strategy:2,stop:s.stop,tp:s.tp});
+  beep(true);
+  if(navigator.vibrate)navigator.vibrate([180,80,180,80,350]);
+  const text=TICKER+' · 1д: вход '+fmt.format(s.entry)+' ₽, стоп-лосс '+fmt.format(s.stop)
+    +' ₽, тейк-профит '+fmt.format(s.tp)+' ₽. Альтернативный информационный сигнал.';
+  const toast=document.getElementById('toast');toast.querySelector('strong').textContent='СТРАТЕГИЯ-2 · для информации';
+  document.getElementById('toastText').textContent=text;toast.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('show'),12000);
+  if('Notification' in window&&Notification.permission==='granted')new Notification(TICKER+' · СТРАТЕГИЯ-2 · информация',{body:text,tag:'mtss-s2-'+alertKey});
 }
 function build(tfKey,rows){
   tf=tfKey;cache={};seriesRefs=[];window._btTradeLines=[];window._btTradeScaleSeries=null;
@@ -650,6 +702,7 @@ function build(tfKey,rows){
   fixPaneHeights(true);
   chart.subscribeCrosshairMove(p=>legend(p,d,rows));
   updateSignal(tfKey,d,rows,cs);
+  notifyStrategy2(RAW['1d']);
   return d;
 }
 
@@ -688,26 +741,31 @@ function saveSignalJournal(){
   rebuildSignalKeys();
   try{localStorage.setItem('sigJournal',JSON.stringify(sigJournal));}catch(e){}
 }
-function logSignal(tk,type,dir,price,bt,tfKey){
+function logSignal(tk,type,dir,price,bt,tfKey,details){
   const now=Date.now();
   const sigTf=tfKey||tf||'';   /* по умолчанию — текущий таймфрейм графика */
   /* сигнал, привязанный к свече (bt), записывается один раз на свечу */
-  if(bt&&signalKeys[signalKey(tk,type,bt,sigTf,dir)])return;
-  if(!bt&&sigJournal.length&&now-sigJournal[0].t<5000&&sigJournal[0].tk===tk&&sigJournal[0].type===type&&Math.abs(sigJournal[0].price-price)<0.001)return;
-  sigJournal.unshift({t:now,tk:tk,type:type,dir:dir,price:price,bt:bt||0,tf:sigTf});
+  if(bt&&signalKeys[signalKey(tk,type,bt,sigTf,dir)])return false;
+  if(!bt&&sigJournal.length&&now-sigJournal[0].t<5000&&sigJournal[0].tk===tk&&sigJournal[0].type===type&&Math.abs(sigJournal[0].price-price)<0.001)return false;
+  const rec={t:now,tk:tk,type:type,dir:dir,price:price,bt:bt||0,tf:sigTf};
+  if(details)Object.assign(rec,details);
+  sigJournal.unshift(rec);
   if(bt)signalKeys[signalKey(tk,type,bt,sigTf,dir)]=1;
   if(sigJournal.length>SIG_JOURNAL_LIMIT)sigJournal.pop();
   try{localStorage.setItem('sigJournal',JSON.stringify(sigJournal));}catch(e){}
   renderJournal();
+  return true;
 }
 /* Восстановление прошлых сигналов по реальным свечам. Дата записи = дата свечи.
    Минутные скачки и стопы не реконструируются: для них нужны реальные события терминала. */
-function addHistoricalSignal(tk,type,dir,price,bt,tfKey){
+function addHistoricalSignal(tk,type,dir,price,bt,tfKey,details){
   if(!bt||!Number.isFinite(bt)||bt*1000<historyClearedAt)return false;
   const key=signalKey(tk,type,bt,tfKey,dir);
   if(signalKeys[key])return false;
   signalKeys[key]=1;
-  sigJournal.push({t:bt*1000,tk:tk,type:type,dir:dir,price:price,bt:bt,tf:tfKey,historical:1});
+  const rec={t:bt*1000,tk:tk,type:type,dir:dir,price:price,bt:bt,tf:tfKey,historical:1};
+  if(details)Object.assign(rec,details);
+  sigJournal.push(rec);
   return true;
 }
 function finishHistoryBackfill(added){
@@ -807,10 +865,24 @@ function backfillTimeframe(tk,rows,tfKey,full){
   }
   return added;
 }
+function backfillStrategy2(tk,rows){
+  if(!rows||rows.length<25)return 0;
+  const now=Math.floor(Date.now()/1000);
+  const cutoff=Math.max(now-HISTORY_BACKFILL_DAYS*86400,Math.floor(historyClearedAt/1000));
+  if(rows[rows.length-1][0]<cutoff)return 0;
+  const ind=strategy2Indicators(rows);let added=0;
+  /* i+1 — реальная свеча входа, поэтому вход, SL и TP совпадают с логикой бэктеста. */
+  for(let i=20;i<rows.length-1;i++){
+    const s=strategy2At(rows,i,ind);
+    if(s&&s.bt>=cutoff&&addHistoricalSignal(tk,'S2',1,s.entry,s.bt,'1d',{strategy:2,stop:s.stop,tp:s.tp}))added++;
+  }
+  return added;
+}
 function backfillAllForTicker(tk,data){
   if(!tk||!data)return;
   let added=0;
   ['1h','4h','1d'].forEach(function(k){added+=backfillTimeframe(tk,data[k],k,true);});
+  added+=backfillStrategy2(tk,data['1d']);
   finishHistoryBackfill(added);
 }
 function renderJournal(){
@@ -821,8 +893,9 @@ function renderJournal(){
       const r=(lastTickPrice-sg.price)/sg.price*(sg.dir||1)*100;
       res='<i class="'+(r>=0?'up':'dn')+'">'+(r>=0?'+':'')+r.toFixed(2)+'%</i>';
     }
-    const d=new Date(sg.t);
-    return '<div class="log-row"><span>'+d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+'</span><b>'+sg.tk+'</b><em>'+sg.type+(sg.dir>0?'\u2191':sg.dir<0?'\u2193':'')+'</em><u>'+fmt.format(sg.price)+'</u>'+res+'</div>';
+    const d=new Date(sg.t),label=sg.type==='S2'?'СТР-2':sg.type;
+    const levels=sg.type==='S2'?' title="Стоп-лосс: '+fmt.format(sg.stop)+' ₽; тейк-профит: '+fmt.format(sg.tp)+' ₽"':'';
+    return '<div class="log-row"'+levels+'><span>'+d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})+'</span><b>'+sg.tk+'</b><em>'+label+(sg.dir>0?'\u2191':sg.dir<0?'\u2193':'')+'</em><u>'+fmt.format(sg.price)+'</u>'+res+'</div>';
   }).join('')||'<div class="log-row"><span>\u043f\u043e\u043a\u0430 \u043f\u0443\u0441\u0442\u043e</span></div>';
 }
 function updateMarkers(){
@@ -1496,6 +1569,7 @@ async function scanStocks(){
         c=CFG['4h'];
       }
       historyAdded+=backfillTimeframe(t,rows4h,scanTf,false);
+      if(scanTf==='1d')historyAdded+=backfillStrategy2(t,rows4h);
       const cl=rows4h.map(r=>r[4]);
       const fe=ema(cl,c.emas[0]),se=ema(cl,c.emas[1]);
       const f=fe[fe.length-1],sl=se[se.length-1];
@@ -2103,9 +2177,9 @@ document.getElementById('btBody').addEventListener('click',async function(e){
 function renderHistory(){
   const F={};
   document.querySelectorAll('#histTable thead [data-f]').forEach(function(el){F[el.dataset.f]=(el.value||'').trim();});
-  const ABBR={'BUY':'Покупка по стратегии','BB':'Полосы Боллинджера','КАН':'Трендовый канал','SCR':'Скринер акций','ОВ':'Перепроданность','СКАЧОК':'Скачок цены','СТОП':'Трейлинг-стоп','H':'Молот','IH':'Перевёрнутый молот','E':'Поглощение','D':'Доджи','DV':'Дивергенция'};
+  const ABBR={'BUY':'Покупка по стратегии','S2':'Стратегия-2 · альтернативная','BB':'Полосы Боллинджера','КАН':'Трендовый канал','SCR':'Скринер акций','ОВ':'Перепроданность','СКАЧОК':'Скачок цены','СТОП':'Трейлинг-стоп','H':'Молот','IH':'Перевёрнутый молот','E':'Поглощение','D':'Доджи','DV':'Дивергенция'};
   const NAMES_RU={'MTSS':'МТС','SBER':'Сбербанк','LKOH':'Лукойл','GAZP':'Газпром','YDEX':'Яндекс','DOMRF':'ДОМ.РФ','BANEP':'Башнефть (прив.)','LSRG':'Группа ЛСР','KLSB':'Калужская сбытовая компания','ROSN':'Роснефть','TATN':'Татнефть','NVTK':'Новатэк','GMKN':'Норникель','PLZL':'Полюс','MGNT':'Магнит','VTBR':'ВТБ','ALRS':'АЛРОСА','MOEX':'Московская биржа'};
-  const DESCR={'BUY':'Тренд + трейлинг 2.0: цена > EMA20 > EMA50, MACD > 0, RSI 50–70; на 1д + ADX > 20. Стоп 2×ATR, выход — трейлинг 3×ATR','BB':'Выход цены за полосу Боллинджера (20/2)','КАН':'Пробитие верхней или нижней границы трендового канала','SCR':'Скринер покупки: все условия стратегии на ТФ 4ч/1д','ОВ':'Перепроданность: RSI < 30 и цена в нижней четверти канала','СКАЧОК':'Резкое изменение цены примерно за 1 минуту','СТОП':'Касание трейлинг-стопа — сигнал зафиксировать прибыль','H':'Свечной паттерн «Молот» — возможен разворот вверх','IH':'Свечной паттерн «Перевёрнутый молот»','E':'Свечной паттерн «Поглощение» — смена направления','D':'Доджи — неопределённость рынка; стрелка показывает закрытие относительно предыдущей свечи','DV':'Дивергенция RSI/MACD'};
+  const DESCR={'BUY':'Тренд + трейлинг 2.0: цена > EMA20 > EMA50, MACD > 0, RSI 50–70; на 1д + ADX > 20. Стоп 2×ATR, выход — трейлинг 3×ATR','S2':'Альтернативная дневная стратегия: пробой верхней BB(20;2), рост средней за 3 бара, расширение полос, RSI 50–80. Вход — открытие следующей свечи, стоп — средняя BB, TP = 2R. Информационный сигнал','BB':'Выход цены за полосу Боллинджера (20/2)','КАН':'Пробитие верхней или нижней границы трендового канала','SCR':'Скринер покупки: все условия стратегии на ТФ 4ч/1д','ОВ':'Перепроданность: RSI < 30 и цена в нижней четверти канала','СКАЧОК':'Резкое изменение цены примерно за 1 минуту','СТОП':'Касание трейлинг-стопа — сигнал зафиксировать прибыль','H':'Свечной паттерн «Молот» — возможен разворот вверх','IH':'Свечной паттерн «Перевёрнутый молот»','E':'Свечной паттерн «Поглощение» — смена направления','D':'Доджи — неопределённость рынка; стрелка показывает закрытие относительно предыдущей свечи','DV':'Дивергенция RSI/MACD'};
   const TFN={'1h':'1 час','4h':'4 часа','1d':'1 день','ov4':'4 часа'};
   const low=function(x){return String(x).toLowerCase();};
   const has=function(val,f){return !f||low(val).indexOf(low(f))>=0;};
@@ -2126,6 +2200,8 @@ function renderHistory(){
     if(!has(descr,F.descr))return false;
     if(F.dir!==''&&String(sg.dir||0)!==F.dir)return false;
     if(!has(fmt.format(sg.price),F.price))return false;
+    if(!has(Number.isFinite(sg.stop)?fmt.format(sg.stop):'—',F.stop))return false;
+    if(!has(Number.isFinite(sg.tp)?fmt.format(sg.tp):'—',F.tp))return false;
     if(F.res==='up'&&!(r!==null&&r>=0))return false;
     if(F.res==='dn'&&!(r!==null&&r<0))return false;
     return true;
@@ -2136,10 +2212,12 @@ function renderHistory(){
     +' · фильтры по каждому столбцу — под заголовками';
   const rows=list.map(function(sg){
     const d=new Date(sg.t);
-    const isBuy=sg.type==='BUY';
+    const isBuy=sg.type==='BUY',isS2=sg.type==='S2';
     const arrow=sg.dir>0?'<span style="color:#34d399">&#9650;</span>':sg.dir<0?'<span style="color:#f87171">&#9660;</span>':'';
     const dir=sg.dir>0?arrow+' вверх':sg.dir<0?arrow+' вниз':'—';
     const comp=tickerNames[sg.tk]||NAMES_RU[sg.tk]||'';
+    const stop=Number.isFinite(sg.stop)?fmt.format(sg.stop):'—';
+    const tp=Number.isFinite(sg.tp)?fmt.format(sg.tp):'—';
     let res='—',resCls='';
     const lp=lastPrices[sg.tk]||(sg.tk===TICKER?lastTickPrice:null);
     if(lp&&sg.price>0){
@@ -2147,16 +2225,16 @@ function renderHistory(){
       resCls=r>=0?'resUp':'resDn';
       res=(r>=0?'+':'')+r.toFixed(2)+'%';
     }
-    return '<tr'+(isBuy?' class="hist-buy"':'')+'><td>'+d.toLocaleDateString('ru-RU')+'</td><td>'+d.toLocaleTimeString('ru-RU')+'</td>'
+    return '<tr'+(isBuy?' class="hist-buy"':isS2?' class="hist-s2"':'')+'><td>'+d.toLocaleDateString('ru-RU')+'</td><td>'+d.toLocaleTimeString('ru-RU')+'</td>'
       +'<td><b>'+sg.tk+'</b></td><td class="sigComp">'+comp+'</td>'
-      +'<td>'+(isBuy?'<span class="sigBuy">BUY</span>':sg.type)+'</td>'
+      +'<td>'+(isBuy?'<span class="sigBuy">BUY</span>':isS2?'<span class="sigS2">СТРАТЕГИЯ-2</span>':sg.type)+'</td>'
       +'<td class="sigAbbr">'+(ABBR[sg.type]||sg.type)+'</td>'
       +'<td class="sigTf">'+(TFN[sg.tf]||'—')+'</td>'
       +'<td class="sigDesc">'+(DESCR[sg.type]||sg.type)+'</td><td>'+dir+'</td>'
-      +'<td>'+fmt.format(sg.price)+'</td><td class="sigRes '+resCls+'">'+res+'</td></tr>';
+      +'<td>'+fmt.format(sg.price)+'</td><td>'+stop+'</td><td>'+tp+'</td><td class="sigRes '+resCls+'">'+res+'</td></tr>';
   }).join('');
   document.getElementById('histTbody').innerHTML=
-    rows||'<tr><td colspan="11" style="text-align:center;color:#5b6472;padding:30px;">Ничего не найдено — измените фильтры</td></tr>';
+    rows||'<tr><td colspan="13" style="text-align:center;color:#5b6472;padding:30px;">Ничего не найдено — измените фильтры</td></tr>';
 }
 function openHistory(){
   backfillAllForTicker(TICKER,RAW);
@@ -2186,13 +2264,13 @@ document.getElementById('histClear').addEventListener('click',function(){
   renderHistory();renderJournal();
 });
 document.getElementById('histCsv').addEventListener('click',function(){
-  const DESCR_CSV={'BUY':'Тренд+трейлинг 2.0: EMA+MACD+RSI (+ADX на 1д)','BB':'Выход за полосу Боллинджера','КАН':'Пробитие границы канала','SCR':'Скринер: все условия покупки','ОВ':'Перепроданность RSI<30','СКАЧОК':'Резкий скачок цены','СТОП':'Срабатывание трейлинг-стопа','H':'Молот','IH':'Перевёрнутый молот','E':'Поглощение','D':'Доджи (стрелка — к предыдущему закрытию)','DV':'Дивергенция RSI/MACD'};
+  const DESCR_CSV={'BUY':'Тренд+трейлинг 2.0: EMA+MACD+RSI (+ADX на 1д)','S2':'Стратегия-2 (альтернативная, 1д): BB+наклон+расширение+RSI 50–80; стоп=средняя BB; TP=2R','BB':'Выход за полосу Боллинджера','КАН':'Пробитие границы канала','SCR':'Скринер: все условия покупки','ОВ':'Перепроданность RSI<30','СКАЧОК':'Резкий скачок цены','СТОП':'Срабатывание трейлинг-стопа','H':'Молот','IH':'Перевёрнутый молот','E':'Поглощение','D':'Доджи (стрелка — к предыдущему закрытию)','DV':'Дивергенция RSI/MACD'};
   const NAMES_CSV={'MTSS':'МТС','SBER':'Сбербанк','LKOH':'Лукойл','GAZP':'Газпром','YDEX':'Яндекс','DOMRF':'ДОМ.РФ','BANEP':'Башнефть (прив.)','LSRG':'Группа ЛСР','KLSB':'Калужская сбытовая компания'};
-  const lines=['Дата;Время;Акция;Компания;Сигнал;Таймфрейм;Расшифровка;Направление;Цена'];
+  const lines=['Дата;Время;Акция;Компания;Сигнал;Таймфрейм;Расшифровка;Направление;Цена входа;Стоп-лосс;Тейк-профит'];
   sigJournal.forEach(function(sg){
     const d=new Date(sg.t);
-    lines.push([d.toLocaleDateString('ru-RU'),d.toLocaleTimeString('ru-RU'),sg.tk,tickerNames[sg.tk]||NAMES_CSV[sg.tk]||'',sg.type,{'1h':'1 час','4h':'4 часа','1d':'1 день','ov4':'4 часа'}[sg.tf]||'',DESCR_CSV[sg.type]||sg.type,
-      sg.dir>0?'вверх':sg.dir<0?'вниз':'—',String(sg.price).replace('.',',')].join(';'));
+    lines.push([d.toLocaleDateString('ru-RU'),d.toLocaleTimeString('ru-RU'),sg.tk,tickerNames[sg.tk]||NAMES_CSV[sg.tk]||'',sg.type==='S2'?'СТРАТЕГИЯ-2':sg.type,{'1h':'1 час','4h':'4 часа','1d':'1 день','ov4':'4 часа'}[sg.tf]||'',DESCR_CSV[sg.type]||sg.type,
+      sg.dir>0?'вверх':sg.dir<0?'вниз':'—',String(sg.price).replace('.',','),Number.isFinite(sg.stop)?String(sg.stop).replace('.',','):'',Number.isFinite(sg.tp)?String(sg.tp).replace('.',','):''].join(';'));
   });
   const blob=new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});
   const a=document.createElement('a');
