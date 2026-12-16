@@ -108,8 +108,9 @@
   #signalPanel *,#scanList,.scan-item { min-width:0; }
   .scan-item i { max-width:100%; overflow-wrap:anywhere; }
   .strategy-buttons { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; margin-top:10px; }
-  #scanOpenBtn,#btBtn,#histBtn { display:block; width:100%; min-height:34px; padding:7px 10px; background:#1a2030; border:1px solid #2962ff; color:#7dd3fc; border-radius:6px; font:600 12px/1.4 inherit; cursor:pointer; text-align:center; }
-  #scanOpenBtn:hover,#btBtn:hover,#histBtn:hover { background:#242c40; color:#bae6fd; }
+  #scanOpenBtn,#btBtn,#hhiBtBtn,#histBtn { display:block; width:100%; min-height:34px; padding:7px 10px; background:#1a2030; border:1px solid #2962ff; color:#7dd3fc; border-radius:6px; font:600 12px/1.4 inherit; cursor:pointer; text-align:center; }
+  #scanOpenBtn:hover,#btBtn:hover,#hhiBtBtn:hover,#histBtn:hover { background:#242c40; color:#bae6fd; }
+  #hhiBtBtn { border-color:#0e7490; color:#67e8f9; }
   .panel-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }
   .panel-title { font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:#9aa4b8; }
   #signalTf { font-size:11px; color:#22d3ee; font-variant-numeric:tabular-nums; }
@@ -288,6 +289,63 @@
 @media(max-width:900px){.btPatternControls{grid-template-columns:minmax(0,1fr) 130px;}.btPatternControls>div:first-child{grid-column:1/-1;}#btPatternBtn{width:100%;min-height:44px;}}
 @media(max-width:700px){.btPatternControls{grid-template-columns:minmax(0,1fr);}.btPatternControls>div:first-child{grid-column:auto;}.btPatternControls input,.btPatternControls select{width:100%;min-height:44px;font-size:14px;}}
 
+/* Тестовый информационный сигнал H+H+IH: широкое окно без горизонтальной прокрутки */
+#btOverlay.hhiMode #btWin{max-width:1280px;width:calc(100vw - 28px);}
+.btHhiLab{min-width:0;max-width:100%;}
+.btHhiControls{display:grid;grid-template-columns:minmax(0,1fr) 160px 230px auto;gap:10px;align-items:end;margin-top:12px;}
+.btHhiControls label{display:block;font-size:10px;color:#8a93a6;margin-bottom:4px;}
+.btHhiControls select{box-sizing:border-box;width:100%;min-height:36px;background:#0d1117;border:1px solid #2a2e39;color:#d1d4dc;border-radius:6px;padding:7px 9px;font:600 11px inherit;}
+.btHhiControls select:focus{outline:none;border-color:#2962ff;}
+.btHhiControls select:focus-visible{outline:2px solid #22d3ee;outline-offset:2px;}
+.btHhiPickActions{display:flex;gap:6px;margin:5px 0 7px;}
+.btHhiPickActions button{min-height:28px;padding:4px 9px;background:transparent;border:1px solid #2a2e39;border-radius:4px;color:#9aa4b8;font:600 10px inherit;cursor:pointer;}
+.btHhiPickActions button:hover{border-color:#0e7490;color:#a5f3fc;}
+.btHhiPickActions button:disabled{opacity:.45;cursor:not-allowed;}
+.btHhiAllMarket{display:flex!important;align-items:flex-start;gap:8px;margin:0 0 8px;padding:9px 10px;background:#0c1c25;border:1px solid #0e7490;border-radius:6px;color:#a5f3fc!important;font:600 12px/1.45 inherit!important;cursor:pointer;}
+.btHhiAllMarket input{flex:0 0 auto;width:17px;height:17px;margin:1px 0 0;accent-color:#089981;}
+.btHhiAllMarket small{display:block;color:#8a93a6;font:400 10px/1.45 inherit;}
+.btHhiAllMarket input:disabled{cursor:wait;}
+.btHhiTickers{display:grid;grid-template-columns:repeat(5,minmax(72px,1fr));gap:4px;}
+.btHhiTickers.isDisabled{opacity:.42;}
+.btHhiTickers label{display:flex;align-items:center;gap:6px;min-height:32px;margin:0;padding:5px 7px;background:#0d1117;border:1px solid #1c2230;border-radius:4px;color:#d1d4dc;font:600 11px inherit;cursor:pointer;}
+.btHhiTickers label:has(input:checked){border-color:#0e7490;color:#a5f3fc;background:#0c1c25;}
+.btHhiTickers input{width:15px;height:15px;margin:0;accent-color:#089981;}
+.btHhiRunActions{display:grid;gap:6px;}
+#btHhiBtn,#btHhiExport{min-height:36px;padding:7px 13px;background:#10242b;border:1px solid #0e7490;color:#67e8f9;border-radius:6px;font:600 11px inherit;cursor:pointer;white-space:nowrap;}
+#btHhiExport{background:#102a24;border-color:#089981;color:#6ee7b7;}
+#btHhiBtn:hover{background:#15343e;color:#cffafe;}
+#btHhiExport:hover{background:#15372f;color:#a7f3d0;}
+#btHhiBtn:disabled,#btHhiExport:disabled{opacity:.45;cursor:not-allowed;}
+#btHhiStatus{min-height:17px;margin-top:8px;font-size:11px;color:#8a93a6;line-height:1.5;}
+#btHhiResults,#btHhiResults .btPatternTableWrap{max-width:100%;overflow-x:hidden;}
+#btHhiResults .btTrades{width:100%;min-width:0;table-layout:fixed;}
+#btHhiResults .btTrades td,#btHhiResults .btTrades th{padding:6px 4px;text-align:right;white-space:normal;overflow-wrap:anywhere;line-height:1.3;}
+#btHhiResults .btTrades td:first-child,#btHhiResults .btTrades th:first-child{text-align:left;}
+.btHhiDetail td{padding:8px!important;background:#0d1117;white-space:normal;}
+.btHhiDetail .btTrades{margin-top:0;}
+.btHhiSample{display:block;color:#f2c14e;font-size:9px;font-weight:600;white-space:normal;}
+.btHhiZero{color:#787b86;}
+#btHhiResults .btHhiSummaryTable>tbody>tr.btHhiToday{background:rgba(8,153,129,.13);}
+#btHhiResults .btHhiSummaryTable>tbody>tr.btHhiToday>td{background:rgba(8,153,129,.07);}
+#btHhiResults .btHhiSummaryTable>tbody>tr.btHhiToday>td:first-child{box-shadow:inset 3px 0 #22d3ee;}
+.btHhiTodayBadge{display:inline-block;margin-top:3px;padding:2px 5px;border:1px solid #0e7490;border-radius:4px;color:#67e8f9;background:#0c1c25;font-size:9px;font-weight:700;white-space:nowrap;}
+@media(max-width:900px){.btHhiControls{grid-template-columns:minmax(0,1fr) 170px;}.btHhiControls>div:first-child{grid-column:1/-1;}#btHhiBtn,#btHhiExport{min-height:44px;}}
+@media(max-width:700px){
+  .btHhiControls{grid-template-columns:minmax(0,1fr);}.btHhiControls>div:first-child{grid-column:auto;}.btHhiControls select,#btHhiBtn,#btHhiExport{width:100%;min-height:44px;font-size:14px;}.btHhiTickers{grid-template-columns:repeat(2,minmax(0,1fr));}.btHhiTickers label{min-height:44px;font-size:13px;}.btHhiPickActions button{min-height:44px;font-size:12px;}
+  .btHhiSummaryTable,.btHhiSummaryTable tbody,.btHhiTradesTable,.btHhiTradesTable tbody{display:block;width:100%;}
+  .btHhiSummaryTable thead,.btHhiTradesTable thead{display:none;}
+  .btHhiSummaryTable>tbody>tr:not(.btHhiDetail),.btHhiTradesTable tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px;width:100%;margin-top:10px;padding:9px 10px;background:#0d1117;border:1px solid #1c2230;border-radius:7px;}
+  .btHhiSummaryTable>tbody>tr:not(.btHhiDetail)>td,.btHhiTradesTable tbody td{display:flex;justify-content:space-between;align-items:baseline;gap:8px;width:100%;padding:5px 0;border:0;text-align:right!important;white-space:normal;}
+  .btHhiSummaryTable>tbody>tr:not(.btHhiDetail)>td::before,.btHhiTradesTable tbody td::before{content:attr(data-label);flex:0 0 auto;color:#8a93a6;font-size:10px;text-align:left;}
+  .btHhiSummaryTable>tbody>tr:not(.btHhiDetail)>td:first-child,.btHhiSummaryTable>tbody>tr:not(.btHhiDetail)>td:nth-child(2),.btHhiSummaryTable>tbody>tr:not(.btHhiDetail)>td:last-child,.btHhiTradesTable tbody td{grid-column:1/-1;}
+  .btHhiSummaryTable>tbody>tr:not(.btHhiDetail)>td:first-child{justify-content:flex-start;}.btHhiSummaryTable>tbody>tr:not(.btHhiDetail)>td:first-child::before{display:none;}
+  .btHhiSummaryTable tr.btHhiDetail[style*="table-row"]{display:block!important;width:100%;margin:0;}
+  .btHhiSummaryTable tr.btHhiDetail>td{display:block!important;width:100%;padding:4px 0!important;}
+  .btHhiSummaryTable tr.btHhiDetail>td::before{display:none;}
+  .btHhiTradesTable tbody tr{grid-template-columns:minmax(0,1fr);}
+  .btHhiDetail .btTradeLevels{margin:8px 0;}
+}
+
 /* отдельное окно скринера покупки */
 #scanOverlay{position:fixed;inset:0;background:rgba(5,8,15,.85);z-index:1000;display:none;align-items:center;justify-content:center;padding:14px;}
 #scanWin{background:#131722;border:1px solid #2a2e39;border-radius:12px;width:100%;max-width:760px;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5);}
@@ -365,6 +423,7 @@
     <div class="strategy-buttons">
       <button id="scanOpenBtn" type="button">Скринер покупки</button>
       <button id="btBtn" type="button">Бэктест стратегии (EMA+MACD+RSI+ADX, трейлинг)</button>
+      <button id="hhiBtBtn" type="button" title="Отдельная проверка информационного сигнала на четырёхчасовых свечах">Тестовый сигнал H+H+IH · 4ч</button>
       <button id="histBtn" type="button">История сигналов</button>
     </div>
     <div class="panel-title" style="margin:12px 0 2px">Журнал сигналов · последние 5</div>
@@ -422,7 +481,7 @@
           <th><input data-f="time" placeholder="чч:мм"></th>
           <th><input data-f="tk" placeholder="MTSS"></th>
           <th><input data-f="comp" placeholder="название"></th>
-          <th><select data-f="type"><option value="">Все</option><option value="BUY">СТРАТЕГИЯ-1</option><option value="S2">СТРАТЕГИЯ-2</option><option value="BB">BB</option><option value="КАН">КАН</option><option value="SCR">SCR</option><option value="ОВ">ОВ</option><option value="СКАЧОК">СКАЧОК</option><option value="СТОП">СТОП</option><option value="H">H</option><option value="IH">IH</option><option value="E">E</option><option value="D">D</option><option value="DV">DV</option></select></th>
+          <th><select data-f="type"><option value="">Все</option><option value="BUY">СТРАТЕГИЯ-1</option><option value="S2">СТРАТЕГИЯ-2</option><option value="BB">BB</option><option value="КАН">КАН</option><option value="SCR">SCR</option><option value="ОВ">ОВ</option><option value="СКАЧОК">СКАЧОК</option><option value="СТОП">СТОП</option><option value="H">H</option><option value="IH">IH</option><option value="HHI">H+H+IH · тест</option><option value="E">E</option><option value="D">D</option><option value="DV">DV</option></select></th>
           <th><input data-f="abbr" placeholder="обозначение"></th>
           <th><select data-f="tf"><option value="">Все</option><option value="1h">1 час</option><option value="4h">4 часа</option><option value="1d">1 день</option><option value="ov4">Перепрод. (4ч)</option></select></th>
           <th><input data-f="descr" placeholder="текст"></th>
@@ -522,6 +581,42 @@ function computeTP(rows){
   const n=rows.length;if(n<15)return null;
   const entry=rows[n-1][4],a=atr(rows,14),av=a[a.length-1];
   return strategy1Levels(entry,av);
+}
+
+/* H+H+IH — только тестовый информационный сигнал на 4ч.
+   В последних пяти барах должно быть минимум два H и один IH; порядок любой.
+   Сигнал ставится на баре, который замкнул комбинацию. Повтор — не раньше,
+   чем через пять полных баров, как в исследовании. Основные стратегии не меняются. */
+function hammerLetter(row){
+  if(!row)return null;
+  const o=row[1],h=row[2],l=row[3],c=row[4],rng=h-l,body=Math.abs(c-o);
+  if(!(rng>0))return null;
+  const ls=Math.min(o,c)-l,us=h-Math.max(o,c);
+  if(ls>=2*body&&us<=body*0.6)return'H';
+  if(us>=2*body&&ls<=body*0.6)return'IH';
+  return null;
+}
+function bearishEngulfing(rows,i){
+  if(!rows||i<1||!rows[i]||!rows[i-1])return false;
+  const o=rows[i][1],c=rows[i][4],po=rows[i-1][1],pc=rows[i-1][4];
+  return c<o&&pc>po&&c<=po&&o>=pc;
+}
+function detectHhiSignals(rows){
+  const out=[];if(!rows||rows.length<5)return out;
+  let last=-1000000000;
+  for(let i=0;i<rows.length;i++){
+    if(i<=last+5)continue;
+    /* Текущий бар обязан быть H или IH: сочетание появляется именно сейчас. */
+    if(!hammerLetter(rows[i]))continue;
+    let h=0,ih=0;const start=Math.max(0,i-4);
+    for(let j=start;j<=i;j++){
+      const letter=hammerLetter(rows[j]);if(letter==='H')h++;else if(letter==='IH')ih++;
+    }
+    if(h>=2&&ih>=1){
+      out.push({i:i,start:start,time:rows[i][0],price:rows[i][4],h:h,ih:ih});last=i;
+    }
+  }
+  return out;
 }
 
 /* ---------- утилиты ---------- */
@@ -658,6 +753,28 @@ function notifyStrategy2(rows){
   document.getElementById('toastText').textContent=text;toast.classList.add('show');
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>toast.classList.remove('show'),12000);
   if('Notification' in window&&Notification.permission==='granted')new Notification(TICKER+' · СТРАТЕГИЯ-2 · информация',{body:text,tag:'mtss-s2-'+alertKey});
+}
+
+/* Живой сигнал H+H+IH не меняет Стратегии-1/2/3 и не создаёт торговых уровней. */
+let hhiAlertKeys={};
+try{hhiAlertKeys=JSON.parse(localStorage.getItem('hhiAlertKeys')||'{}')||{};}catch(e){hhiAlertKeys={};}
+function notifyHhi(rows,signal){
+  const bt=rows[signal.i][0],price=rows[signal.i][4];
+  logSignal(TICKER,'HHI',1,price,bt,'4h',{informational:1,window:5});
+  const alertKey=TICKER+':'+bt;
+  /* Старые встроенные и архивные свечи восстанавливаются без всплывающего алерта. */
+  if(Date.now()/1000-bt>14400+600||hhiAlertKeys[alertKey])return;
+  hhiAlertKeys[alertKey]=Date.now();
+  const ids=Object.keys(hhiAlertKeys);
+  if(ids.length>200)ids.sort(function(a,b){return hhiAlertKeys[a]-hhiAlertKeys[b];}).slice(0,ids.length-200).forEach(function(k){delete hhiAlertKeys[k];});
+  try{localStorage.setItem('hhiAlertKeys',JSON.stringify(hhiAlertKeys));}catch(e){}
+  beep(true);vibrate([180,80,180,80,350]);
+  const text=TICKER+' · 4ч: в окне пяти баров '+signal.h+'×H и '+signal.ih+'×IH, цена '+fmt.format(price)
+    +' ₽. Тестовый информационный сигнал; на незакрытой свече — предварительный.';
+  const toast=document.getElementById('toast');toast.querySelector('strong').textContent='H+H+IH · тестовый сигнал';
+  document.getElementById('toastText').textContent=text;toast.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(function(){toast.classList.remove('show');},12000);
+  if('Notification' in window&&Notification.permission==='granted')new Notification(TICKER+' · H+H+IH · тест',{body:text,tag:'moex-hhi-'+alertKey});
 }
 function build(tfKey,rows){
   tf=tfKey;cache={};seriesRefs=[];window._btTradeLines=[];window._btTradeScaleSeries=null;
@@ -893,12 +1010,17 @@ function backfillTimeframe(tk,rows,tfKey,full){
         const dd=cc>pc?1:cc<pc?-1:(cc>=o?1:-1);
         if(addHistoricalSignal(tk,'D',dd,cc,bt,baseTf))added++;
       }
-      const ls=Math.min(o,cc)-l,us=h-Math.max(o,cc);
-      if(ls>=2*body&&us<=body*0.6){if(addHistoricalSignal(tk,'H',1,cc,bt,baseTf))added++;}
-      else if(us>=2*body&&ls<=body*0.6){if(addHistoricalSignal(tk,'IH',-1,cc,bt,baseTf))added++;}
+      const hi=hammerLetter(rows[i]);
+      if(hi==='H'){if(addHistoricalSignal(tk,'H',1,cc,bt,baseTf))added++;}
+      else if(hi==='IH'){if(addHistoricalSignal(tk,'IH',-1,cc,bt,baseTf))added++;}
       if(cc>o&&pc<po&&cc>=po&&o<=pc){if(addHistoricalSignal(tk,'E',1,cc,bt,baseTf))added++;}
       else if(cc<o&&pc>po&&cc<=po&&o>=pc){if(addHistoricalSignal(tk,'E',-1,cc,bt,baseTf))added++;}
     }
+  }
+  if(full&&baseTf==='4h'){
+    detectHhiSignals(rows).forEach(function(s){
+      if(s.time>=cutoff&&addHistoricalSignal(tk,'HHI',1,s.price,s.time,'4h',{informational:1,window:5,historical:1}))added++;
+    });
   }
   if(full){
     const k=3,pivH=[],pivL=[];
@@ -988,11 +1110,25 @@ function updateMarkers(){
     const rng=h-l,body=Math.abs(cc-o);
     if(rng<=0)continue;
     if(body/rng<=0.1)marks.push({time:rows[i][0],position:'aboveBar',color:'#787b86',shape:'circle',text:'D'});
-    const ls=Math.min(o,cc)-l,us=h-Math.max(o,cc);
-    if(ls>=2*body&&us<=body*0.6)marks.push({time:rows[i][0],position:'belowBar',color:'#f2c14e',shape:'arrowUp',text:'H'});
-    else if(us>=2*body&&ls<=body*0.6)marks.push({time:rows[i][0],position:'aboveBar',color:'#f2c14e',shape:'arrowDown',text:'IH'});
+    const hi=hammerLetter(rows[i]);
+    if(hi==='H')marks.push({time:rows[i][0],position:'belowBar',color:'#f2c14e',shape:'arrowUp',text:'H'});
+    else if(hi==='IH')marks.push({time:rows[i][0],position:'aboveBar',color:'#f2c14e',shape:'arrowDown',text:'IH'});
     if(cc>o&&pc<po&&cc>=po&&o<=pc)marks.push({time:rows[i][0],position:'belowBar',color:'#089981',shape:'arrowUp',text:'E'});
     else if(cc<o&&pc>po&&cc<=po&&o>=pc)marks.push({time:rows[i][0],position:'aboveBar',color:'#f23645',shape:'arrowDown',text:'E'});
+  }
+  /* Отдельная метка тестового сочетания — только на 4ч, не сигнал основной стратегии. */
+  if(tf==='4h'){
+    const combos=detectHhiSignals(rows);
+    combos.forEach(function(s){
+      /* Заменяем обычную H/IH на завершившей свече одной объединённой меткой:
+         два маркера в одной позиции на том же баре визуально перекрываются. */
+      const ix=marks.findIndex(function(m){return m.time===s.time&&(m.text==='H'||m.text==='IH');});
+      const base=ix>=0?marks[ix]:null;if(ix>=0)marks.splice(ix,1);
+      marks.push({time:s.time,position:base?base.position:'belowBar',color:'#22d3ee',
+        shape:base?base.shape:'arrowUp',text:'H+H+IH',hhi:1});
+    });
+    const lastCombo=combos.find(function(s){return s.i===rows.length-1;});
+    if(lastCombo)notifyHhi(rows,lastCombo);
   }
   /* дивергенции RSI и MACD: цена обновляет экстремум, индикатор — нет */
   const rv=rsi(cl,c.rsi),md=macdC(cl,c.macd[0],c.macd[1],c.macd[2]);
@@ -1025,10 +1161,12 @@ function updateMarkers(){
   const lastBarT=rows[rows.length-1][0],lastBarC=rows[rows.length-1][4];
   const dojiDir=cl[cl.length-1]>=cl[cl.length-2]?1:-1;
   marks.forEach(function(mk){
-    if(mk.time===lastBarT&&mk.text){
+    if(mk.time===lastBarT&&mk.text&&!mk.hhi){
       logSignal(TICKER,mk.text,mk.text==='D'?dojiDir:(mk.position==='belowBar'?1:-1),lastBarC,lastBarT+mk.text.charCodeAt(0)/1000);
     }
   });
+  /* Плагину нужен строгий хронологический порядок, иначе при зуме исторические метки пропадают. */
+  marks.sort(function(a,b){return a.time-b.time;});
   if(bbMarkers)bbMarkers.setMarkers(marks);
   else if(LightweightCharts.createSeriesMarkers)bbMarkers=LightweightCharts.createSeriesMarkers(liveCandleSeries,marks);
   else if(liveCandleSeries.setMarkers)liveCandleSeries.setMarkers(marks);
@@ -2525,8 +2663,208 @@ async function runBtPatterns(){
   btPatternState.status='Готово: '+positions+' сделок · '+new Date().toLocaleTimeString('ru-RU')+(btPatternState.errors.length?' · ошибок: '+btPatternState.errors.length:'');
   renderBtPatterns();
 }
+/* ---------- Отдельный исследовательский бэктест H+H+IH на 4ч ----------
+   Это не Стратегия-4 и не замена основной стратегии. Каждый сигнал оценивается
+   независимо: вход на следующем открытии; выход по времени или тестовый TP по E↓. */
+const HHI_TICKERS=BT_UNIVERSE_DEFAULT.split(',');
+function hhiMarketTickers(){
+  const list=(tickerList&&tickerList.length)?tickerList:FALLBACK_TICKERS.map(function(t){return[t,''];}),seen={};
+  return list.map(function(x){return x[0];}).filter(function(t){
+    if(!t||! /^[A-Z0-9]+$/.test(t)||seen[t])return false;seen[t]=true;return true;
+  });
+}
+const btHhiState={selected:{MTSS:true,PLZL:true,ROSN:true},allMarket:false,horizon:10,exitMode:'time',running:false,
+  status:'Выберите одну или несколько акций и нажмите «Запустить сверку».',results:[],errors:[],order:[],lastRun:null};
+function btHhiHtml(){
+  return '<div class="btHhiLab"><div class="btSecTitle">H+H+IH · тестовый информационный сигнал <span>только 4 часа</span></div>'
+    +'<div class="btRules">В последних пяти барах должно быть минимум два молота (H) и один перевёрнутый молот (IH), порядок любой. '
+    +'Сигнал возникает на баре появления последней недостающей метки; повторный сигнал — не раньше чем через пять полных баров. '
+    +'Вход — открытие следующей свечи, обычный выход — закрытие через выбранное число баров. Каждый сигнал оценивается независимо. '
+    +'Дополнительный TP по E↓ — эксперимент: после медвежьего поглощения выход выполняется на открытии следующей свечи. '
+    +'Это исследовательская проверка, а не основная стратегия и не инвестиционная рекомендация.</div>'
+    +'<div class="btHhiControls"><div><label>Акции для отдельной сверки</label>'
+    +'<label class="btHhiAllMarket"><input id="btHhiAllMarket" type="checkbox"'+(btHhiState.allMarket?' checked':'')+'><span>Все акции MOEX TQBR · <b id="btHhiMarketCount">'+hhiMarketTickers().length+'</b>'
+    +'<small>Полная проверка всех доступных бумаг, а не только десяти ниже. Много запросов к MOEX: это может занять несколько минут.</small></span></label>'
+    +'<div class="btHhiPickActions"><button type="button" data-hhi-pick="all">Выбрать 10</button><button type="button" data-hhi-pick="none">Снять выбор</button></div>'
+    +'<div class="btHhiTickers">'+HHI_TICKERS.map(function(t){
+      return '<label><input class="btHhiTickerCheck" type="checkbox" value="'+t+'"'+(btHhiState.selected[t]?' checked':'')+'><span>'+t+'</span></label>';
+    }).join('')+'</div></div>'
+    +'<div><label for="btHhiHorizon">Горизонт результата</label><select id="btHhiHorizon">'
+    +[1,3,5,10,20].map(function(h){return '<option value="'+h+'"'+(btHhiState.horizon===h?' selected':'')+'>'+h+' баров'+(h===10?' · как в исследовании':'')+'</option>';}).join('')
+    +'</select></div><div><label for="btHhiExit">Выход / тейк-профит</label><select id="btHhiExit">'
+    +'<option value="time"'+(btHhiState.exitMode==='time'?' selected':'')+'>Без TP · через выбранное число баров</option>'
+    +'<option value="E-"'+(btHhiState.exitMode==='E-'?' selected':'')+'>TP по E↓ · тестовый выход</option>'
+    +'</select></div><div class="btHhiRunActions"><button id="btHhiBtn" type="button">Запустить сверку</button><button id="btHhiExport" type="button" disabled title="Скачать форматированную книгу Excel с результатами сверки">Выгрузить Excel</button></div></div>'
+    +'<div id="btHhiStatus"></div><div id="btHhiResults"></div>'
+    +'<div class="btFoot">Период — последние 12 месяцев, 4ч строятся из часовых свечей MOEX. «После 0,1%» вычитает издержки из каждой сделки. '
+    +'Доход и просадка — условное последовательное наращение по сделкам одной акции, а не общий портфель: окна разных сигналов могут пересекаться. '
+    +'E↓ — медвежье поглощение: текущее тело вниз полностью перекрывает предыдущее тело вверх. Метка видна только после закрытия свечи, поэтому выход — на следующем открытии, без заглядывания вперёд. TP здесь означает правило досрочного выхода, но не гарантирует прибыль. '
+    +'Дата последнего сигнала относится к проверяемому периоду и учитывает также свежие сигналы, которые ещё ждут горизонта. Подсветка и пометка «сегодня» определяются по календарной дате МСК. '
+    +'Если сделок меньше 30, статистическая уверенность низкая. Незавершённые сигналы не участвуют в WinRate и доходе.</div></div>';
+}
+function backtestHhiRows(rows,horizon,startTs,exitMode){
+  const n=rows.length,trades=[],detected=detectHhiSignals(rows),useExit=exitMode==='E-';let pending=0,total=0,lastSignalTime=0;
+  detected.forEach(function(s){
+    if(s.time<(startTs||0))return;
+    total++;lastSignalTime=Math.max(lastSignalTime,s.time);
+    const entryIndex=s.i+1,timeExit=entryIndex+horizon-1;
+    if(entryIndex>=n){pending++;return;}
+    let exitIndex=timeExit,exitReason='time';
+    /* E↓ подтверждается только закрытием бара, поэтому выход — следующее открытие. */
+    if(useExit){
+      for(let j=entryIndex;j<Math.min(timeExit,n);j++){
+        if(bearishEngulfing(rows,j)){exitIndex=j+1;exitReason='E-';break;}
+      }
+    }
+    if(exitIndex>=n){pending++;return;}
+    const entry=rows[entryIndex][1],exit=exitReason==='E-'?rows[exitIndex][1]:rows[exitIndex][4];
+    if(!(entry>0&&exit>0))return;
+    trades.push({r:exit-entry,entry:entry,exit:exit,et:rows[entryIndex][0],xt:rows[exitIndex][0],
+      signalTime:s.time,signalPrice:s.price,patternStart:rows[s.start][0],bars:exitIndex-entryIndex+1,
+      exitReason:exitReason,tf:'4h',dir:1});
+  });
+  const wins=trades.filter(function(t){return t.r>0;});
+  let eq=100,peak=100,dd=0,netEq=100,sum=0;
+  trades.forEach(function(t){const p=t.r/t.entry;sum+=p*100;eq*=1+p;netEq*=1+p-.001;peak=Math.max(peak,eq);dd=Math.max(dd,(peak-eq)/peak*100);});
+  const avg=trades.length?sum/trades.length:0;
+  return{signals:total,pending:pending,n:trades.length,win:trades.length?wins.length/trades.length*100:0,
+    pfPct:btPfPercent(trades),ret:eq-100,retNet10:netEq-100,dd:dd,avg:avg,avgNet10:trades.length?avg-.1:0,
+    exitMode:useExit?'E-':'time',lastSignalTime:lastSignalTime,trades:trades};
+}
+function btHhiDateTime(ts){
+  return new Date(ts*1000).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'});
+}
+function btHhiTradeDetails(group){
+  const rows=group.trades.map(function(t,index){
+    const pct=t.r/t.entry*100,net=pct-.1,col=pct>=0?'#34d399':'#f87171',netCol=net>=0?'#34d399':'#f87171';
+    return '<tr><td data-label="Сигнал">'+t2s(t.signalTime)+'</td><td data-label="Вход / цена">'+t2s(t.et)+'<br>'+fmt.format(t.entry)+' ₽</td>'
+      +'<td data-label="Выход / цена">'+t2s(t.xt)+'<br>'+fmt.format(t.exit)+' ₽<br><span class="btHhiZero">'
+      +(t.exitReason==='E-'?'TP по E↓':'через '+t.bars+' баров')+'</span></td>'
+      +'<td data-label="Результат" style="color:'+col+';font-weight:700">'+(pct>=0?'+':'')+pct.toFixed(2)+'%</td>'
+      +'<td data-label="После 0,1%" style="color:'+netCol+';font-weight:600">'+(net>=0?'+':'')+net.toFixed(2)+'%</td>'
+      +'<td data-label="График"><button class="btTradeChartBtn btHhiChartBtn" data-hhi-ticker="'+btEsc(group.ticker)+'" data-hhi-index="'+index+'" type="button">На график</button></td></tr>';
+  }).join('');
+  return '<div class="btTradeLevels">Сигнал — бар появления последней метки. Вход — следующая свеча. '
+    +(group.exitMode==='E-'?'Тестовый TP: E↓ на закрытии, выход — следующее открытие; иначе — обычный выход по времени.':'Стоп и тейк в этой проверке не используются.')+'</div>'
+    +'<div class="btPatternTableWrap"><table class="btTrades btHhiTradesTable"><thead><tr><th>Сигнал</th><th>Вход / цена</th><th>Выход / цена</th><th>Результат</th><th>После 0,1%</th><th>График</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+}
+function renderBtHhi(){
+  const host=document.getElementById('btHhiResults'),status=document.getElementById('btHhiStatus'),btn=document.getElementById('btHhiBtn'),exportBtn=document.getElementById('btHhiExport');
+  if(!host||!status||!btn)return;
+  status.textContent=btHhiState.status;btn.disabled=btHhiState.running;
+  btn.textContent=btHhiState.running?'Проверяю акции…':'Запустить сверку';
+  if(exportBtn)exportBtn.disabled=btHhiState.running||!btHhiState.results.length;
+  const select=document.getElementById('btHhiHorizon');if(select){select.value=String(btHhiState.horizon);select.disabled=btHhiState.running;}
+  const exitSelect=document.getElementById('btHhiExit');if(exitSelect){exitSelect.value=btHhiState.exitMode;exitSelect.disabled=btHhiState.running;}
+  const allMarket=document.getElementById('btHhiAllMarket');if(allMarket){allMarket.checked=btHhiState.allMarket;allMarket.disabled=btHhiState.running;}
+  const marketCount=document.getElementById('btHhiMarketCount');if(marketCount)marketCount.textContent=hhiMarketTickers().length;
+  const tickerGrid=document.querySelector('.btHhiTickers');if(tickerGrid)tickerGrid.classList.toggle('isDisabled',btHhiState.allMarket);
+  document.querySelectorAll('.btHhiTickerCheck').forEach(function(x){x.checked=!!btHhiState.selected[x.value];x.disabled=btHhiState.allMarket||btHhiState.running;});
+  document.querySelectorAll('[data-hhi-pick]').forEach(function(x){x.disabled=btHhiState.allMarket||btHhiState.running;});
+  if(!btHhiState.results.length){
+    host.innerHTML=btHhiState.running?'':'<div class="btFoot">Результаты появятся только после ручного запуска. Открытие окна и выбор акций расчёт не запускают.</div>';
+  }else{
+    const color=function(v){return v>=0?'#34d399':'#f87171';},pct=function(v){return(v>=0?'+':'')+v.toFixed(2)+'%';};
+    const rows=btHhiState.results.slice().sort(function(a,b){return btHhiState.order.indexOf(a.ticker)-btHhiState.order.indexOf(b.ticker);});
+    const allTrades=rows.reduce(function(a,x){return a.concat(x.trades);},[]),wins=allTrades.filter(function(t){return t.r>0;}).length;
+    const totalSignals=rows.reduce(function(s,x){return s+x.signals;},0),pending=rows.reduce(function(s,x){return s+x.pending;},0);
+    const tpExits=allTrades.filter(function(t){return t.exitReason==='E-';}).length;
+    const today=moscowDay(Date.now()/1000),todayCount=rows.filter(function(g){return g.lastSignalTime&&moscowDay(g.lastSignalTime)===today;}).length;
+    const profitable=rows.filter(function(x){return x.n&&x.avgNet10>0;}).length;
+    let html='<div class="btPatternSummary">Выбрано акций: <b>'+rows.length+'</b> · сигналов: <b>'+totalSignals+'</b> · завершённых сделок: <b>'+allTrades.length+'</b>'
+      +(pending?' · ждут горизонта: <b>'+pending+'</b>':'')+(btHhiState.exitMode==='E-'?' · выходов по TP E↓: <b>'+tpExits+'</b>':'')
+      +' · акций с сигналом сегодня: <b>'+todayCount+'</b> · WinRate: <b>'+(allTrades.length?wins/allTrades.length*100:0).toFixed(1)+'%</b>'
+      +' · акций со средним плюсом после 0,1%: <b>'+profitable+'/'+rows.length+'</b>. Нулевые строки сохранены для полной сверки.</div>'
+      +'<div class="btPatternTableWrap"><table class="btTrades btHhiSummaryTable"><thead><tr><th>Акция</th><th>Последний сигнал</th><th>Сигналов</th><th>Сделок</th><th>WinRate</th><th>Средний</th><th>Средний −0,1%</th><th>PF</th><th>Доход</th><th>После 0,1%</th><th>Просадка</th><th>Сделки</th></tr></thead><tbody>';
+    html+=rows.map(function(g){
+      const sample=g.n<30?'<span class="btHhiSample">мало данных</span>':'';
+      const isToday=g.lastSignalTime&&moscowDay(g.lastSignalTime)===today;
+      const last=g.lastSignalTime?btHhiDateTime(g.lastSignalTime)+' МСК':'—';
+      return '<tr'+(isToday?' class="btHhiToday"':'')+'><td data-label="Акция"><button class="btTickerBtn btHhiTickerBtn" data-hhi-open="'+g.ticker+'" type="button">'+g.ticker+'</button></td>'
+        +'<td data-label="Последний сигнал">'+last+(isToday?'<br><span class="btHhiTodayBadge">сегодня</span>':'')+'</td>'
+        +'<td data-label="Сигналов">'+g.signals+'</td><td data-label="Сделок">'+g.n+sample+'</td><td data-label="WinRate">'+g.win.toFixed(1)+'%</td>'
+        +'<td data-label="Средний" style="color:'+color(g.avg)+'">'+pct(g.avg)+'</td><td data-label="Средний −0,1%" style="color:'+color(g.avgNet10)+'">'+pct(g.avgNet10)+'</td>'
+        +'<td data-label="PF">'+g.pfPct.toFixed(2)+'</td><td data-label="Доход" style="color:'+color(g.ret)+';font-weight:600">'+pct(g.ret)+'</td>'
+        +'<td data-label="После 0,1%" style="color:'+color(g.retNet10)+';font-weight:600">'+pct(g.retNet10)+'</td><td data-label="Просадка" style="color:#f2c14e">'+g.dd.toFixed(2)+'%</td>'
+        +'<td data-label="Сделки">'+(g.n?'<button class="btPositionsBtn" type="button">Показать</button>':'<span class="btHhiZero">нет</span>')+'</td></tr>'
+        +(g.n?'<tr class="btHhiDetail" style="display:none"><td colspan="12">'+btHhiTradeDetails(g)+'</td></tr>':'');
+    }).join('')+'</tbody></table></div>';
+    if(btHhiState.errors.length)html+='<div class="btUniverseErrors">Не удалось обработать:<br>'+btHhiState.errors.map(function(e){return btEsc(e.ticker+' — '+e.message);}).join('<br>')+'</div>';
+    host.innerHTML=html;
+  }
+  if(!btHhiState.results.length&&btHhiState.errors.length)host.innerHTML='<div class="btUniverseErrors">'+btHhiState.errors.map(function(e){return btEsc(e.ticker+' — '+e.message);}).join('<br>')+'</div>';
+}
+async function runBtHhi(){
+  if(btHhiState.running)return;
+  const tickers=btHhiState.allMarket?hhiMarketTickers():HHI_TICKERS.filter(function(t){return btHhiState.selected[t];});
+  if(!tickers.length){btHhiState.status='Выберите хотя бы одну акцию.';renderBtHhi();return;}
+  const select=document.getElementById('btHhiHorizon');if(select)btHhiState.horizon=Number(select.value)||10;
+  const exitSelect=document.getElementById('btHhiExit');if(exitSelect)btHhiState.exitMode=exitSelect.value==='E-'?'E-':'time';
+  btHhiState.order=tickers.slice();btHhiState.running=true;btHhiState.results=[];btHhiState.errors=[];
+  btHhiState.lastRun={horizon:btHhiState.horizon,exitMode:btHhiState.exitMode,startedAt:Date.now()/1000};
+  btHhiState.status=(btHhiState.allMarket?'Подготовка полной сверки MOEX TQBR: ':'Подготовка сверки ')+tickers.length+' акций…';renderBtHhi();
+  const startTs=Date.now()/1000-365*86400;let cursor=0,done=0;
+  async function worker(){
+    while(cursor<tickers.length){
+      const index=cursor++,t=tickers[index];
+      btHhiState.status='Загружаю '+t+' · обработано '+done+'/'+tickers.length+'…';renderBtHhi();
+      try{
+        const hour=await btFetchRange(t,60,-400),rows=resample4h(hour);
+        if(!rows||rows.length<70)throw new Error('недостаточно четырёхчасовых свечей');
+        const result=backtestHhiRows(rows,btHhiState.horizon,startTs,btHhiState.exitMode);result.ticker=t;result.tf='4h';
+        btHhiState.results.push(result);
+      }catch(e){btHhiState.errors.push({ticker:t,message:e.message||'ошибка загрузки'});}
+      done++;btHhiState.status='Обработано '+done+'/'+tickers.length+'…';renderBtHhi();
+    }
+  }
+  await Promise.all([worker(),worker()]);
+  btHhiState.running=false;
+  const total=btHhiState.results.reduce(function(s,x){return s+x.n;},0);
+  btHhiState.status='Готово: '+total+' завершённых сделок · '+new Date().toLocaleTimeString('ru-RU')+(btHhiState.errors.length?' · ошибок: '+btHhiState.errors.length:'');
+  renderBtHhi();
+}
+function openHhiBacktest(){
+  document.getElementById('btTitle').textContent='H+H+IH · отдельная сверка по акциям · 4 часа';
+  document.getElementById('btBody').innerHTML=btHhiHtml();
+  document.getElementById('btOverlay').classList.add('hhiMode');
+  document.getElementById('btOverlay').style.display='flex';renderBtHhi();
+}
+async function btHhiLoadChartRows(ticker){
+  /* Строим график ровно по тому же 400-дневному ряду, который использовал тест. */
+  const hour=await btFetchRange(ticker,60,-400),rows4h=resample4h(hour);
+  if(TICKER!==ticker)await loadTicker(ticker);
+  if(TICKER!==ticker)return null;
+  const data=dataByTicker[ticker]||RAW||{};data['1h']=hour;data['4h']=rows4h;
+  dataByTicker[ticker]=data;RAW=data;cache={};build('4h',rows4h);
+  document.querySelectorAll('#tfGroup button').forEach(function(x){x.classList.toggle('active',x.dataset.tf==='4h')});
+  return rows4h;
+}
+async function btShowHhiTradeOnChart(ticker,index){
+  const group=btHhiState.results.find(function(g){return g.ticker===ticker;});if(!group||!group.trades[index])return;
+  const trade=group.trades[index];closeBacktest();
+  if(!await btHhiLoadChartRows(ticker))return;
+  if(!liveCandleSeries||!chart)return;
+  if(window._btTradeLines)window._btTradeLines.forEach(function(L){try{liveCandleSeries.removePriceLine(L);}catch(e){}});
+  const pct=(trade.exit-trade.entry)/trade.entry*100;
+  window._btTradeLines=[
+    {price:trade.entry,color:'#2962ff',title:'Вход H+H+IH'},
+    {price:trade.exit,color:pct>=0?'#34d399':'#f87171',title:'Выход '+trade.bars+' баров'}
+  ].map(function(v){return liveCandleSeries.createPriceLine({price:v.price,color:v.color,lineWidth:2,lineStyle:LightweightCharts.LineStyle.Dashed,axisLabelVisible:true,title:v.title+' '+fmt.format(v.price)});});
+  if(window._btTradeScaleSeries){try{chart.removeSeries(window._btTradeScaleSeries);}catch(e){}}
+  window._btTradeScaleSeries=chart.addSeries(LightweightCharts.LineSeries,{color:'rgba(0,0,0,0)',lineVisible:false,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false},0);
+  const step=14400;
+  window._btTradeScaleSeries.setData([{time:trade.et-step,value:trade.signalPrice},{time:trade.et,value:trade.entry},{time:trade.xt+step,value:trade.exit}]);
+  chart.timeScale().setVisibleRange({from:(trade.patternStart||trade.signalTime)-3*step,to:trade.xt+3*step});
+  document.getElementById('legend').textContent=ticker+' · H+H+IH · тест · вход '+fmt.format(trade.entry)+' ₽ · выход через '+trade.bars+' баров '+fmt.format(trade.exit)+' ₽ · результат '+(pct>=0?'+':'')+pct.toFixed(2)+'%';
+  document.getElementById('chart').scrollIntoView({behavior:'smooth',block:'center'});
+}
+async function btOpenHhiTicker(ticker){
+  closeBacktest();if(!await btHhiLoadChartRows(ticker))return;
+  document.getElementById('chart').scrollIntoView({behavior:'smooth',block:'center'});
+}
 function runBacktest(){
   const body=document.getElementById('btBody');
+  document.getElementById('btOverlay').classList.remove('hhiMode');
   body.innerHTML='<div style="padding:20px;color:#8a93a6">Считаю по '+TICKER+'…</div>';
   document.getElementById('btOverlay').style.display='flex';
   document.getElementById('btTitle').textContent='Бэктест стратегии · '+TICKER+(tickerNames[TICKER]?' — '+tickerNames[TICKER]:'');
@@ -2568,7 +2906,7 @@ function runBacktest(){
     renderBtPatterns();
   },50);
 }
-function closeBacktest(){document.getElementById('btOverlay').style.display='none';}
+function closeBacktest(){const overlay=document.getElementById('btOverlay');overlay.style.display='none';overlay.classList.remove('hhiMode');}
 async function btShowTradeOnChart(key,index){
   const r=btUniverseState.results.find(function(x){return btResultKey(x)===key;});if(!r||!r.trades[index])return;
   const trade=r.trades[index];closeBacktest();
@@ -2625,9 +2963,28 @@ async function btShowPatternTradeOnChart(groupKey,index){
   document.getElementById('chart').scrollIntoView({behavior:'smooth',block:'center'});
 }
 document.getElementById('btBtn').addEventListener('click',runBacktest);
+document.getElementById('hhiBtBtn').addEventListener('click',openHhiBacktest);
 document.getElementById('btBody').addEventListener('click',async function(e){
   if(e.target.id==='btUniverseBtn'){runBtUniverse();return;}
   if(e.target.id==='btPatternBtn'){runBtPatterns();return;}
+  if(e.target.id==='btHhiBtn'){runBtHhi();return;}
+  if(e.target.id==='btHhiExport'){
+    const btn=e.target;if(!btHhiState.results.length){alert('Сначала запустите сверку — экспортировать пока нечего.');return;}
+    btn.disabled=true;btn.textContent='Формирую Excel…';
+    try{exportHhiXlsx();}catch(err){console.error('HHI XLSX export:',err);alert('Не удалось сформировать Excel: '+err.message);}
+    finally{btn.textContent='Выгрузить Excel';btn.disabled=btHhiState.running||!btHhiState.results.length;}
+    return;
+  }
+  const pick=e.target.closest('[data-hhi-pick]');
+  if(pick){
+    const value=pick.dataset.hhiPick==='all';
+    HHI_TICKERS.forEach(function(t){btHhiState.selected[t]=value;});
+    document.querySelectorAll('.btHhiTickerCheck').forEach(function(x){x.checked=value;});return;
+  }
+  const hhiChart=e.target.closest('.btHhiChartBtn');
+  if(hhiChart){await btShowHhiTradeOnChart(hhiChart.dataset.hhiTicker,Number(hhiChart.dataset.hhiIndex));return;}
+  const hhiTicker=e.target.closest('.btHhiTickerBtn');
+  if(hhiTicker){await btOpenHhiTicker(hhiTicker.dataset.hhiOpen);return;}
   const patternChart=e.target.closest('.btPatternChartBtn');
   if(patternChart){await btShowPatternTradeOnChart(patternChart.dataset.patternGroup,Number(patternChart.dataset.patternIndex));return;}
   const positions=e.target.closest('.btPositionsBtn');
@@ -2637,14 +2994,26 @@ document.getElementById('btBody').addEventListener('click',async function(e){
   const b=e.target.closest('.btTickerBtn');
   if(b){closeBacktest();loadTicker(b.dataset.btTicker);}
 });
+document.getElementById('btBody').addEventListener('change',function(e){
+  if(e.target.id==='btHhiAllMarket'){
+    btHhiState.allMarket=e.target.checked;btHhiState.results=[];btHhiState.errors=[];
+    btHhiState.status=btHhiState.allMarket?'Выбраны все акции MOEX TQBR. Нажмите «Запустить сверку».':'Выбран индивидуальный список из десяти акций.';
+    renderBtHhi();return;
+  }
+  if(e.target.classList&&e.target.classList.contains('btHhiTickerCheck')){
+    btHhiState.selected[e.target.value]=e.target.checked;
+  }
+  if(e.target.id==='btHhiHorizon')btHhiState.horizon=Number(e.target.value)||10;
+  if(e.target.id==='btHhiExit')btHhiState.exitMode=e.target.value==='E-'?'E-':'time';
+});
 
 /* ---------- вкладка «История сигналов» ---------- */
 function renderHistory(){
   const F={};
   document.querySelectorAll('#histTable thead [data-f]').forEach(function(el){F[el.dataset.f]=(el.value||'').trim();});
-  const ABBR={'BUY':'Стратегия-1 · основная','S2':'Стратегия-2 · альтернативная','BB':'Полосы Боллинджера','КАН':'Трендовый канал','SCR':'Скринер акций','ОВ':'Перепроданность','СКАЧОК':'Скачок цены','СТОП':'Трейлинг-стоп','H':'Молот','IH':'Перевёрнутый молот','E':'Поглощение','D':'Доджи','DV':'Дивергенция'};
+  const ABBR={'BUY':'Стратегия-1 · основная','S2':'Стратегия-2 · альтернативная','BB':'Полосы Боллинджера','КАН':'Трендовый канал','SCR':'Скринер акций','ОВ':'Перепроданность','СКАЧОК':'Скачок цены','СТОП':'Трейлинг-стоп','H':'Молот','IH':'Перевёрнутый молот','HHI':'H+H+IH · тестовый сигнал на 4ч','E':'Поглощение','D':'Доджи','DV':'Дивергенция'};
   const NAMES_RU={'MTSS':'МТС','SBER':'Сбербанк','LKOH':'Лукойл','GAZP':'Газпром','YDEX':'Яндекс','DOMRF':'ДОМ.РФ','BANEP':'Башнефть (прив.)','LSRG':'Группа ЛСР','KLSB':'Калужская сбытовая компания','ROSN':'Роснефть','TATN':'Татнефть','NVTK':'Новатэк','GMKN':'Норникель','PLZL':'Полюс','MGNT':'Магнит','VTBR':'ВТБ','ALRS':'АЛРОСА','MOEX':'Московская биржа'};
-  const DESCR={'BUY':'Тренд + трейлинг 2.0: цена > EMA20 > EMA50, MACD > 0, RSI 50–70; на 1д + ADX > 20. Стоп 2×ATR, TP = 2R; далее стоп сопровождается трейлингом 3×ATR','S2':'Альтернативная дневная стратегия: пробой верхней BB(20;2), рост средней за 3 бара, расширение полос, RSI 50–80. Вход — открытие следующей свечи, стоп — средняя BB, TP = 2R. Информационный сигнал','BB':'Выход цены за полосу Боллинджера (20/2)','КАН':'Пробитие верхней или нижней границы трендового канала','SCR':'Скринер покупки: все условия стратегии на ТФ 4ч/1д','ОВ':'Перепроданность: RSI < 30 и цена в нижней четверти канала','СКАЧОК':'Резкое изменение цены примерно за 1 минуту','СТОП':'Касание трейлинг-стопа — сигнал зафиксировать прибыль','H':'Свечной паттерн «Молот» — возможен разворот вверх','IH':'Свечной паттерн «Перевёрнутый молот»','E':'Свечной паттерн «Поглощение» — смена направления','D':'Доджи — неопределённость рынка; стрелка показывает закрытие относительно предыдущей свечи','DV':'Дивергенция RSI/MACD'};
+  const DESCR={'BUY':'Тренд + трейлинг 2.0: цена > EMA20 > EMA50, MACD > 0, RSI 50–70; на 1д + ADX > 20. Стоп 2×ATR, TP = 2R; далее стоп сопровождается трейлингом 3×ATR','S2':'Альтернативная дневная стратегия: пробой верхней BB(20;2), рост средней за 3 бара, расширение полос, RSI 50–80. Вход — открытие следующей свечи, стоп — средняя BB, TP = 2R. Информационный сигнал','BB':'Выход цены за полосу Боллинджера (20/2)','КАН':'Пробитие верхней или нижней границы трендового канала','SCR':'Скринер покупки: все условия стратегии на ТФ 4ч/1д','ОВ':'Перепроданность: RSI < 30 и цена в нижней четверти канала','СКАЧОК':'Резкое изменение цены примерно за 1 минуту','СТОП':'Касание трейлинг-стопа — сигнал зафиксировать прибыль','H':'Свечной паттерн «Молот» — возможен разворот вверх','IH':'Свечной паттерн «Перевёрнутый молот»','HHI':'Тестовое сочетание на 4ч: минимум два H и один IH в окне пяти баров, порядок любой. Информационный сигнал, не основная стратегия','E':'Свечной паттерн «Поглощение» — смена направления','D':'Доджи — неопределённость рынка; стрелка показывает закрытие относительно предыдущей свечи','DV':'Дивергенция RSI/MACD'};
   const TFN={'1h':'1 час','4h':'4 часа','1d':'1 день','ov4':'4 часа'};
   const low=function(x){return String(x).toLowerCase();};
   const has=function(val,f){return !f||low(val).indexOf(low(f))>=0;};
@@ -2826,7 +3195,7 @@ function xlsxStyles(){
     return id;
   }
   function xml(){return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-    +'<numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.00&quot; ₽&quot;"/><numFmt numFmtId="165" formatCode="0.00%"/></numFmts>'
+    +'<numFmts count="3"><numFmt numFmtId="164" formatCode="#,##0.00&quot; ₽&quot;"/><numFmt numFmtId="165" formatCode="0.00%"/><numFmt numFmtId="166" formatCode="+0.00%;-0.00%;0.00%"/></numFmts>'
     +'<fonts count="'+fonts.length+'">'+fonts.join('')+'</fonts><fills count="'+fills.length+'">'+fills.join('')+'</fills><borders count="2">'+borders.join('')+'</borders>'
     +'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="'+xfs.length+'">'+xfs.join('')+'</cellXfs>'
     +'<cellStyles count="1"><cellStyle name="Обычный" xfId="0" builtinId="0"/></cellStyles><dxfs count="0"/><tableStyles count="0" defaultTableStyle="TableStyleMedium2"/></styleSheet>';}
@@ -2837,10 +3206,123 @@ function xlsxCell(ref,value,style){
   if(typeof value==='number'&&Number.isFinite(value))return '<c r="'+ref+'" s="'+style+'"><v>'+value+'</v></c>';
   return '<c r="'+ref+'" s="'+style+'" t="inlineStr"><is><t>'+xlsxEsc(value)+'</t></is></c>';
 }
-function xlsxFormula(ref,formula,cached,style){return '<c r="'+ref+'" s="'+style+'"><f>'+xlsxEsc(formula)+'</f><v>'+cached+'</v></c>';}
+function xlsxFormula(ref,formula,cached,style){
+  const text=typeof cached==='string';
+  return '<c r="'+ref+'" s="'+style+'"'+(text?' t="str"':'')+'><f>'+xlsxEsc(formula)+'</f><v>'+(text?xlsxEsc(cached):cached)+'</v></c>';
+}
+function exportHhiXlsx(){
+  const groups=btHhiState.results.slice().sort(function(a,b){return btHhiState.order.indexOf(a.ticker)-btHhiState.order.indexOf(b.ticker);});
+  if(!groups.length)throw new Error('сначала запустите сверку');
+  const meta=btHhiState.lastRun||{horizon:btHhiState.horizon,exitMode:btHhiState.exitMode,startedAt:Date.now()/1000};
+  const records=[];groups.forEach(function(g){g.trades.forEach(function(t){records.push({ticker:g.ticker,trade:t});});});
+  const tradeLast=Math.max(5,records.length+4),today=moscowDay(Date.now()/1000),st=xlsxStyles(),S=st.style;
+  const title=S(1,2,0,'left',0),subtitle=S(2,0,0,'left',0),head=S(3,3,0,'center');
+  const text=function(stripe){return S(0,stripe?4:0,0,'left');},center=function(stripe){return S(0,stripe?4:0,0,'center');},wrap=function(stripe){return S(0,stripe?4:0,0,'wrap');};
+  const integer=function(stripe){return S(0,stripe?4:0,1,'center');},number=function(stripe){return S(0,stripe?4:0,2,'right');};
+  const neutralPct=function(stripe){return S(0,stripe?4:0,165,'right');},neutralPrice=function(stripe){return S(0,stripe?4:0,164,'right');};
+  const upPct=S(4,5,166,'right'),dnPct=S(5,6,166,'right'),upPrice=S(4,5,164,'right'),dnPrice=S(5,6,164,'right');
+  const upText=S(4,5,0,'center'),dnText=S(5,6,0,'center'),zeroText=S(0,9,0,'center');
+  const amberPct=S(7,8,165,'right'),todayStyle=S(6,7,0,'center'),tickerStyle=S(6,0,0,'left');
+  function pctStyle(v,stripe){return v>0?upPct:v<0?dnPct:neutralPct(stripe);}
+  function priceStyle(v,stripe){return v>0?upPrice:v<0?dnPrice:neutralPrice(stripe);}
+  function directionStyle(v){return v>0?upText:v<0?dnText:zeroText;}
+  const ar="'Сделки'!$A$5:$A$"+tradeLast,jr="'Сделки'!$J$5:$J$"+tradeLast,kr="'Сделки'!$K$5:$K$"+tradeLast;
+  const exitName=meta.exitMode==='E-'?'TP по E↓':'через '+meta.horizon+' баров';
+  const formed=btHhiDateTime(Date.now()/1000)+' МСК';
+  const summaryHeaders=['Акция','Компания','Последний сигнал (МСК)','Сегодня','Сигналов','Ожидают','Сделок','WinRate','Средний','Средний −0,1%','PF','Доход','После 0,1%','Просадка'];
+  const summaryWidths=[12,24,22,13,11,11,10,13,14,17,10,14,16,14];
+  const summaryRows=['<row r="1" ht="34" customHeight="1">'+xlsxCell('A1','H+H+IH · 4ч — результаты сверки',title)+'</row>',
+    '<row r="2" ht="28" customHeight="1">'+xlsxCell('A2','Сформировано: '+formed+' · Период: последние 12 месяцев · Выход: '+exitName+' · Зелёный — рост, красный — снижение',subtitle)+'</row>',
+    '<row r="3" ht="8" customHeight="1"></row>',
+    '<row r="4" ht="38" customHeight="1">'+summaryHeaders.map(function(h,i){return xlsxCell(xlsxCol(i+1)+'4',h,head);}).join('')+'</row>'];
+  groups.forEach(function(g,index){
+    const rn=index+5,stripe=index%2===1,isToday=g.lastSignalTime&&moscowDay(g.lastSignalTime)===today;
+    const nFormula='COUNTIF('+ar+',A'+rn+')';
+    const winFormula='IFERROR(COUNTIFS('+ar+',A'+rn+','+jr+',">0")/G'+rn+',0)';
+    const avgFormula='IFERROR(AVERAGEIF('+ar+',A'+rn+','+jr+'),0)';
+    const avgNetFormula='IF(G'+rn+'>0,I'+rn+'-0.001,0)';
+    const pfFormula='IF(COUNTIFS('+ar+',A'+rn+','+jr+',"<0")=0,IF(COUNTIFS('+ar+',A'+rn+','+jr+',">0")>0,99,0),SUMIFS('+jr+','+ar+',A'+rn+','+jr+',">0")/ABS(SUMIFS('+jr+','+ar+',A'+rn+','+jr+',"<0")))';
+    let cells=xlsxCell('A'+rn,g.ticker,tickerStyle)+xlsxCell('B'+rn,tickerNames[g.ticker]||'',wrap(stripe));
+    cells+=xlsxCell('C'+rn,g.lastSignalTime?btHhiDateTime(g.lastSignalTime):'—',center(stripe));
+    cells+=xlsxCell('D'+rn,isToday?'СЕГОДНЯ':'—',isToday?todayStyle:center(stripe));
+    cells+=xlsxCell('E'+rn,g.signals,integer(stripe))+xlsxCell('F'+rn,g.pending,integer(stripe));
+    cells+=xlsxFormula('G'+rn,nFormula,g.n,integer(stripe));
+    cells+=xlsxFormula('H'+rn,winFormula,g.win/100,neutralPct(stripe));
+    cells+=xlsxFormula('I'+rn,avgFormula,g.avg/100,pctStyle(g.avg,stripe));
+    cells+=xlsxFormula('J'+rn,avgNetFormula,g.avgNet10/100,pctStyle(g.avgNet10,stripe));
+    cells+=xlsxFormula('K'+rn,pfFormula,g.pfPct,number(stripe));
+    cells+=xlsxCell('L'+rn,g.ret/100,pctStyle(g.ret,stripe))+xlsxCell('M'+rn,g.retNet10/100,pctStyle(g.retNet10,stripe));
+    cells+=xlsxCell('N'+rn,g.dd/100,amberPct);
+    summaryRows.push('<row r="'+rn+'" ht="31" customHeight="1">'+cells+'</row>');
+  });
+  const summaryLast=groups.length+4,summaryCols=summaryWidths.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>';}).join('');
+  const summarySheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    +'<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:N'+summaryLast+'"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane xSplit="3" ySplit="4" topLeftCell="D5" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>'
+    +'<sheetFormatPr defaultRowHeight="18"/><cols>'+summaryCols+'</cols><sheetData>'+summaryRows.join('')+'</sheetData><autoFilter ref="A4:N'+summaryLast+'"/>'
+    +'<mergeCells count="2"><mergeCell ref="A1:N1"/><mergeCell ref="A2:N2"/></mergeCells><pageMargins left="0.25" right="0.25" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
+  const tradeHeaders=['Акция','Сигнал (МСК)','Вход (МСК)','Цена входа','Выход (МСК)','Цена выхода','Баров','Причина выхода','Результат, ₽','Результат, %','После 0,1%','Направление'];
+  const tradeWidths=[12,20,20,16,20,16,10,23,17,17,17,19];
+  const tradeRows=['<row r="1" ht="34" customHeight="1">'+xlsxCell('A1','H+H+IH · 4ч — завершённые сделки',title)+'</row>',
+    '<row r="2" ht="28" customHeight="1">'+xlsxCell('A2','Сделок: '+records.length+' · Издержки: 0,1% на сделку · Вход — открытие следующей свечи · Стрелка показывает направление результата',subtitle)+'</row>',
+    '<row r="3" ht="8" customHeight="1"></row>',
+    '<row r="4" ht="38" customHeight="1">'+tradeHeaders.map(function(h,i){return xlsxCell(xlsxCol(i+1)+'4',h,head);}).join('')+'</row>'];
+  if(!records.length){
+    tradeRows.push('<row r="5" ht="28" customHeight="1">'+xlsxCell('A5','Нет завершённых сделок',text(0))+'</row>');
+  }
+  records.forEach(function(rec,index){
+    const rn=index+5,t=rec.trade,stripe=index%2===1,gross=t.r/t.entry,net=gross-.001;
+    const direction=gross>0?'↑ вверх':gross<0?'↓ вниз':'→ без изменения';
+    let cells=xlsxCell('A'+rn,rec.ticker,tickerStyle)+xlsxCell('B'+rn,btHhiDateTime(t.signalTime),center(stripe));
+    cells+=xlsxCell('C'+rn,btHhiDateTime(t.et),center(stripe))+xlsxCell('D'+rn,t.entry,neutralPrice(stripe));
+    cells+=xlsxCell('E'+rn,btHhiDateTime(t.xt),center(stripe))+xlsxCell('F'+rn,t.exit,neutralPrice(stripe));
+    cells+=xlsxCell('G'+rn,t.bars,integer(stripe))+xlsxCell('H'+rn,t.exitReason==='E-'?'TP по E↓':'Через '+t.bars+' баров',text(stripe));
+    cells+=xlsxFormula('I'+rn,'F'+rn+'-D'+rn,t.r,priceStyle(t.r,stripe));
+    cells+=xlsxFormula('J'+rn,'IFERROR(I'+rn+'/D'+rn+',"")',gross,pctStyle(gross,stripe));
+    cells+=xlsxFormula('K'+rn,'J'+rn+'-0.001',net,pctStyle(net,stripe));
+    cells+=xlsxFormula('L'+rn,'IF(J'+rn+'>0,"↑ вверх",IF(J'+rn+'<0,"↓ вниз","→ без изменения"))',direction,directionStyle(gross));
+    tradeRows.push('<row r="'+rn+'" ht="29" customHeight="1">'+cells+'</row>');
+  });
+  const tradeCols=tradeWidths.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>';}).join('');
+  const tradeSheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+    +'<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:L'+tradeLast+'"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane xSplit="1" ySplit="4" topLeftCell="B5" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>'
+    +'<sheetFormatPr defaultRowHeight="18"/><cols>'+tradeCols+'</cols><sheetData>'+tradeRows.join('')+'</sheetData><autoFilter ref="A4:L'+tradeLast+'"/>'
+    +'<mergeCells count="2"><mergeCell ref="A1:L1"/><mergeCell ref="A2:L2"/></mergeCells><pageMargins left="0.25" right="0.25" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
+  const errorRows=['<row r="1" ht="32" customHeight="1">'+xlsxCell('A1','Ошибки обработки',title)+'</row>',
+    '<row r="2" ht="30" customHeight="1">'+['Акция','Ошибка','Что сделать'].map(function(h,i){return xlsxCell(xlsxCol(i+1)+'2',h,head);}).join('')+'</row>'];
+  if(!btHhiState.errors.length){
+    errorRows.push('<row r="3" ht="28" customHeight="1">'+xlsxCell('A3','—',center(0))+xlsxCell('B3','Все выбранные акции обработаны без ошибок.',wrap(0))+xlsxCell('C3','—',center(0))+'</row>');
+  }else btHhiState.errors.forEach(function(err,index){
+    const rn=index+3,stripe=index%2===1;
+    errorRows.push('<row r="'+rn+'" ht="31" customHeight="1">'+xlsxCell('A'+rn,err.ticker,tickerStyle)+xlsxCell('B'+rn,err.message,wrap(stripe))+xlsxCell('C'+rn,'Проверьте доступность MOEX и повторите сверку.',wrap(stripe))+'</row>');
+  });
+  const errorLast=Math.max(3,btHhiState.errors.length+2);
+  const errorSheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:C'+errorLast+'"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane ySplit="2" topLeftCell="A3" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="20"/><cols><col min="1" max="1" width="14" customWidth="1"/><col min="2" max="2" width="70" customWidth="1"/><col min="3" max="3" width="58" customWidth="1"/></cols><sheetData>'+errorRows.join('')+'</sheetData><mergeCells count="1"><mergeCell ref="A1:C1"/></mergeCells></worksheet>';
+  const sourceRows=['<row r="1" ht="32" customHeight="1">'+xlsxCell('A1','Источники и параметры',title)+'</row>',
+    '<row r="2" ht="30" customHeight="1">'+['Источник','URL','Назначение'].map(function(h,i){return xlsxCell(xlsxCol(i+1)+'2',h,head);}).join('')+'</row>',
+    '<row r="3" ht="38" customHeight="1">'+xlsxCell('A3','MOEX ISS · свечи',text(0))+xlsxCell('B3','https://iss.moex.com/iss/engines/stock/markets/shares/boards/TQBR/securities/{TICKER}/candles.json',wrap(0))+xlsxCell('C3','Часовые свечи MOEX TQBR; четырёхчасовые бары строятся из них в терминале.',wrap(0))+'</row>',
+    '<row r="4" ht="38" customHeight="1">'+xlsxCell('A4','Локальный расчёт терминала',text(1))+xlsxCell('B4','—',center(1))+xlsxCell('C4','Правило: минимум два H и один IH в окне пяти баров; повторный сигнал не раньше чем через пять полных баров.',wrap(1))+'</row>',
+    '<row r="5" ht="38" customHeight="1">'+xlsxCell('A5','Параметры этой сверки',text(0))+xlsxCell('B5','—',center(0))+xlsxCell('C5','Горизонт: '+meta.horizon+' баров · выход: '+exitName+' · издержки: 0,1% на сделку.',wrap(0))+'</row>'];
+  const sourceSheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:C5"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="20"/><cols><col min="1" max="1" width="30" customWidth="1"/><col min="2" max="2" width="105" customWidth="1"/><col min="3" max="3" width="80" customWidth="1"/></cols><sheetData>'+sourceRows.join('')+'</sheetData><mergeCells count="1"><mergeCell ref="A1:C1"/></mergeCells></worksheet>';
+  const sheetNames=['Сводка','Сделки','Ошибки','Источники'],sheetData=[summarySheet,tradeSheet,errorSheet,sourceSheet];
+  const overrides=sheetNames.map(function(_,i){return '<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';}).join('');
+  const workbookSheets=sheetNames.map(function(name,i){return '<sheet name="'+xlsxEsc(name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>';}).join('');
+  const workbookRels=sheetNames.map(function(_,i){return '<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>';}).join('')
+    +'<Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>';
+  const files=[
+    {name:'[Content_Types].xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+overrides+'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'},
+    {name:'_rels/.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'},
+    {name:'xl/workbook.xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><workbookPr/><bookViews><workbookView activeTab="0"/></bookViews><sheets>'+workbookSheets+'</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>'},
+    {name:'xl/_rels/workbook.xml.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+workbookRels+'</Relationships>'},
+    {name:'xl/styles.xml',data:st.xml()}
+  ];
+  sheetData.forEach(function(data,i){files.push({name:'xl/worksheets/sheet'+(i+1)+'.xml',data:data});});
+  const bytes=xlsxZip(files),blob=new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const d=new Date(),stamp=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'-'+String(d.getHours()).padStart(2,'0')+'-'+String(d.getMinutes()).padStart(2,'0');
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='HHI-4ч-сверка-'+stamp+'.xlsx';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href);},5000);
+}
 function exportSignalsXlsx(){
   if(!sigJournal.length)throw new Error('история сигналов пуста');
-  const DESCR={'BUY':'Стратегия-1: EMA+MACD+RSI (+ADX на 1д); SL=2×ATR; TP=2R; трейлинг 3×ATR','S2':'Стратегия-2 (альтернативная, 1д): BB+наклон+расширение+RSI 50–80; стоп=средняя BB; TP=2R','BB':'Выход за полосу Боллинджера','КАН':'Пробитие границы канала','SCR':'Скринер: все условия покупки по Стратегии-1','ОВ':'Перепроданность RSI<30','СКАЧОК':'Резкий скачок цены','СТОП':'Срабатывание трейлинг-стопа','H':'Молот','IH':'Перевёрнутый молот','E':'Поглощение','D':'Доджи (стрелка — к предыдущему закрытию)','DV':'Дивергенция RSI/MACD'};
+  const DESCR={'BUY':'Стратегия-1: EMA+MACD+RSI (+ADX на 1д); SL=2×ATR; TP=2R; трейлинг 3×ATR','S2':'Стратегия-2 (альтернативная, 1д): BB+наклон+расширение+RSI 50–80; стоп=средняя BB; TP=2R','BB':'Выход за полосу Боллинджера','КАН':'Пробитие границы канала','SCR':'Скринер: все условия покупки по Стратегии-1','ОВ':'Перепроданность RSI<30','СКАЧОК':'Резкий скачок цены','СТОП':'Срабатывание трейлинг-стопа','H':'Молот','IH':'Перевёрнутый молот','HHI':'H+H+IH · тестовый сигнал на 4ч','E':'Поглощение','D':'Доджи (стрелка — к предыдущему закрытию)','DV':'Дивергенция RSI/MACD'};
   const NAMES={'MTSS':'МТС','SBER':'Сбербанк','LKOH':'Лукойл','GAZP':'Газпром','YDEX':'Яндекс','DOMRF':'ДОМ.РФ','BANEP':'Башнефть (прив.)','LSRG':'Группа ЛСР','KLSB':'Калужская сбытовая компания','ROSN':'Роснефть','TATN':'Татнефть','NVTK':'Новатэк','GMKN':'Норникель','PLZL':'Полюс'};
   const TFN={'1h':'1 час','4h':'4 часа','1d':'1 день','ov4':'4 часа · перепроданность'};
   const headers=['Дата','Время (мск)','Акция','Компания','Сигнал','Стратегия','Таймфрейм','Расшифровка','Направление','Цена входа','Текущая цена','Изменение цены','Изменение цены, %','Результат сигнала, %','Стоп-лосс','Тейк-профит'];
